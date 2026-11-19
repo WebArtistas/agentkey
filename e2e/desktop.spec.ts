@@ -132,7 +132,9 @@ test('desktop creates all item types, approves an agent, revokes and locks', asy
       'true',
     );
     await page.getByLabel('New approval duration', { exact: true }).click();
-    await page.getByRole('option', { name: 'Until revoked', exact: true }).click();
+    await page
+      .getByRole('option', { name: 'Full access until revoked (risky)', exact: true })
+      .click();
     await page.getByRole('button', { name: 'Approve test-health', exact: true }).click();
     await page.getByRole('button', { name: 'Active access 1', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Revoke access', exact: true })).toBeVisible();
@@ -154,6 +156,30 @@ test('desktop creates all item types, approves an agent, revokes and locks', asy
       page.getByRole('heading', { name: 'Unlock your vault', exact: true }),
     ).toBeVisible();
     await checkAccessibility(page);
+    // The duration preference survives the lock reload, unlike drafts.
+    await page
+      .getByLabel('Master passphrase', { exact: true })
+      .fill('local-test-master-passphrase');
+    await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+    await page.getByRole('button', { name: '04 Approvals' }).click();
+    await expect(page.getByLabel('New approval duration', { exact: true })).toHaveValue(
+      'Full access until revoked (risky)',
+    );
+    // With remembering off, the choice resets to one attempt after the next lock.
+    const remember = page.getByRole('checkbox', { name: 'Remember after lock and restart' });
+    await expect(remember).toBeChecked();
+    await remember.uncheck();
+    await page.getByRole('button', { name: 'Lock vault', exact: true }).click();
+    await page
+      .getByLabel('Master passphrase', { exact: true })
+      .fill('local-test-master-passphrase');
+    await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+    await page.getByRole('button', { name: '04 Approvals' }).click();
+    await expect(page.getByLabel('New approval duration', { exact: true })).toHaveValue(
+      'Normal: one attempt',
+    );
+    await expect(remember).not.toBeChecked();
+    await page.getByRole('button', { name: 'Lock vault', exact: true }).click();
     await expect(page.getByLabel('Master passphrase', { exact: true })).toHaveAttribute(
       'type',
       'password',

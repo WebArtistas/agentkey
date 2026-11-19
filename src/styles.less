@@ -185,6 +185,12 @@ code {
   display: flex;
   flex-direction: column;
   padding: 1.75rem 1rem 1.5rem;
+  // Stays put while the page scrolls. Not a scroll container: in very short windows it
+  // scrolls with the page instead of clipping or adding a nested scrollbar.
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: 100vh;
 }
 .brand {
   display: flex;
@@ -822,6 +828,17 @@ app-approval-inbox {
   width: 19rem;
   max-width: 100%;
 }
+.full-access-caution {
+  margin: 0.75rem 0 0;
+  background: @vermilion-soft;
+  border-left-color: @vermilion;
+  color: @text;
+}
+.remember-duration {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  color: @muted;
+}
 .duration-help {
   flex: 1 1 15rem;
   padding-top: 0.7rem;
@@ -1164,6 +1181,8 @@ button.request-summary.selected {
   .sidebar {
     padding: 1rem;
     border-right: 0;
+    position: static;
+    min-height: 0;
   }
   .brand {
     margin-bottom: 1rem;
@@ -1237,6 +1256,8 @@ button.request-summary.selected {
   .sidebar {
     flex-shrink: 0;
     padding: 0.75rem;
+    position: static;
+    min-height: 0;
   }
   .brand {
     gap: 0.55rem;

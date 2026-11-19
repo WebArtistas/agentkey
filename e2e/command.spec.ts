@@ -67,7 +67,9 @@ for (const packaged of [false, true]) {
       });
       await page.getByRole('button', { name: '04 Approvals' }).click();
       await page.getByLabel('New approval duration', { exact: true }).click();
-      await page.getByRole('option', { name: 'Until revoked', exact: true }).click();
+      await page
+        .getByRole('option', { name: 'Full access until revoked (risky)', exact: true })
+        .click();
       await page.getByRole('button', { name: 'Command', exact: true }).click();
       const card = page.locator('app-command-review');
       await expect(card).toBeVisible();

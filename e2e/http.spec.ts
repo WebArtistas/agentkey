@@ -61,7 +61,7 @@ for (const packaged of [false, true]) {
       );
       await page.getByRole('button', { name: '04 Approvals' }).click();
       await page.getByLabel('New approval duration', { exact: true }).click();
-      await page.getByRole('option', { name: '24 hours', exact: true }).click();
+      await page.getByRole('option', { name: '24 hours, then auto-revoke', exact: true }).click();
       await page.getByRole('button', { name: '01 Vault' }).click();
       client = await connectDesktopMcp(page, directory);
       const request = {
@@ -99,7 +99,9 @@ for (const packaged of [false, true]) {
       });
       const card = page.locator('app-http-review');
       await expect(card.getByRole('heading', { name: 'api.example.com' })).toBeVisible();
-      await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue('24 hours');
+      await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
+        '24 hours, then auto-revoke',
+      );
       await expect(
         card.getByRole('button', { name: 'Approve request', exact: true }),
       ).toBeDisabled();
@@ -116,12 +118,20 @@ for (const packaged of [false, true]) {
         })
         .toBe(true);
       await card.getByLabel('Allow this request', { exact: true }).click();
-      await page.getByRole('option', { name: '1 hour', exact: true }).click();
+      await page.getByRole('option', { name: '1 hour, then auto-revoke', exact: true }).click();
       await expect(consent).not.toBeChecked();
-      await expect(page.getByRole('option', { name: '1 hour', exact: true })).toHaveCount(0);
+      await expect(
+        page.getByRole('option', { name: '1 hour, then auto-revoke', exact: true }),
+      ).toHaveCount(0);
+      // Open the shared selector from the top; scrolling an open list can move it.
+      await page.evaluate(() => scrollTo(0, 0));
       await page.getByLabel('New approval duration', { exact: true }).click();
-      await page.getByRole('option', { name: 'Until revoked', exact: true }).click();
-      await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue('1 hour');
+      await page
+        .getByRole('option', { name: 'Full access until revoked (risky)', exact: true })
+        .click();
+      await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
+        '1 hour, then auto-revoke',
+      );
       await card.getByText('Advanced: reusable API permissions', { exact: true }).click();
       await card
         .getByRole('checkbox', { name: 'Let agents change requests within explicit rules' })
@@ -162,9 +172,16 @@ for (const packaged of [false, true]) {
       ).toHaveAttribute('data-appearance', 'secondary-destructive');
       await page.getByRole('button', { name: 'Revoke access', exact: true }).click();
       await page.getByRole('button', { name: 'Inactive 1', exact: true }).click();
+      // The shared default is full access here, so saved-permission consent is pre-ticked.
+      await expect(
+        page.getByRole('checkbox', { name: /I trust this API and consent/ }),
+      ).toBeChecked();
+      await expect(
+        page.locator('article.operation-row:not([hidden])').getByRole('note'),
+      ).toContainText('Caution: full access until revoked.');
       await expect(
         page.getByRole('button', { name: 'Approve read-products', exact: true }),
-      ).toBeDisabled();
+      ).toBeEnabled();
       expect(
         await callMcp(client, 'agentkey_run_operation', { operation: request.name }),
       ).toMatchObject({ ok: false });
@@ -173,8 +190,22 @@ for (const packaged of [false, true]) {
       await expect(card).toHaveCount(1);
       await page.getByRole('button', { name: 'Needs review 1', exact: true }).click();
       await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
-        'Until revoked',
+        'Full access until revoked (risky)',
       );
+      // Full access pre-ticks consent and always shows a caution beside it.
+      const exactConsent = card.getByRole('checkbox', { name: /I trust this destination/ });
+      await expect(exactConsent).toBeChecked();
+      await expect(card.getByRole('note')).toContainText('Caution: full access until revoked.');
+      // An untouched card follows later changes to the shared default.
+      // Open the shared selector from the top; scrolling an open list can move it.
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.getByLabel('New approval duration', { exact: true }).click();
+      await page.getByRole('option', { name: '24 hours, then auto-revoke', exact: true }).click();
+      await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
+        '24 hours, then auto-revoke',
+      );
+      await expect(exactConsent).not.toBeChecked();
+      await expect(card.getByRole('note')).toHaveCount(0);
       const opening = app.waitForEvent('window');
       await page.getByRole('button', { name: 'Quick access', exact: true }).click();
       const panel = await opening;
@@ -182,6 +213,10 @@ for (const packaged of [false, true]) {
       await panel.waitForURL('**?view=compact');
       const compactCard = panel.locator('app-http-review');
       await expect(compactCard).toHaveCount(1);
+      // Quick access shares the remembered default with the full window.
+      await expect(compactCard.getByLabel('Allow this request', { exact: true })).toHaveValue(
+        '24 hours, then auto-revoke',
+      );
       expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );

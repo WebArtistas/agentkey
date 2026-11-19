@@ -76,6 +76,8 @@ Abort, lock, revoke, broker disconnect and timeout request cleanup and suppress 
 - One-attempt grants are durably consumed before network I/O. A failed or interrupted attempt still consumes them.
 - Timed grants are checked before each new request. They do not retroactively undo an already sent request.
 - Until-revoked approvals survive restart, but the vault must be explicitly unlocked again.
+- Choosing **Full access until revoked** pre-ticks the trust/data-sharing consent box and shows a caution beside it. This is a UI default, not automatic approval: a human must still click Approve in the trusted desktop UI, the broker still requires the consent marker, and any other duration starts unticked.
+- When remembering is on, the default approval duration is a non-secret UI preference kept in the app's unencrypted local storage; turning it off removes the stored duration. It only preselects a choice; every grant still needs a human approval click, and an unrecognized stored value falls back to one attempt.
 - Secret rotation, operation replacement and deletion invalidate related grants.
 - Revocation and lock abort active requests where possible and suppress late results. A server may already have performed the action; cancellation is not rollback.
 - The app locks on supported OS screen-lock/suspend events. Support varies across desktop environments. Closing to tray leaves it unlocked. No idle lock is implemented in this first automation-oriented version.

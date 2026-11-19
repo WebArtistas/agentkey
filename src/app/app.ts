@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -12,7 +13,6 @@ import { disabled, form, FormField, maxLength, required } from '@angular/forms/s
 import { TuiButton, TuiCheckbox, TuiInput, TuiRoot } from '@taiga-ui/core';
 import { TuiDataListWrapper, TuiSelect } from '@taiga-ui/kit';
 import type {
-  ApprovalDuration,
   CommandApproval,
   DesktopApi,
   DatabaseInput,
@@ -28,12 +28,19 @@ import type {
 import { ItemEditor } from './item-editor';
 import { OperationEditor } from './operation-editor';
 import { PasswordToggle } from './password-toggle';
+import { FullAccessCaution } from './full-access-caution';
 import { DatabaseEditor } from './database-editor';
 import { SQLiteEditor } from './sqlite-editor';
 import { HttpReview } from './http-review';
 import { CommandReview } from './command-review';
 import { ApprovalInbox } from './approval-inbox';
-import { APPROVAL_DURATIONS, ApprovalDurationOptions } from './approval-duration';
+import {
+  APPROVAL_DURATIONS,
+  ApprovalDurationOptions,
+  type ApprovalPreference,
+  storeApprovalPreference,
+  storedApprovalPreference,
+} from './approval-duration';
 
 declare global {
   interface Window {
@@ -62,12 +69,14 @@ type Page = 'vault' | 'operations' | 'databases' | 'access' | 'activity' | 'conn
     CommandReview,
     ApprovalInbox,
     ApprovalDurationOptions,
+    FullAccessCaution,
   ],
   templateUrl: './app.html',
   host: {
     '(window:focus)': 'focused()',
     '(window:keydown.escape)': 'dismiss($event)',
     '(window:agentkey-approvals)': 'openApprovals()',
+    '(window:storage)': 'syncDuration()',
   },
 })
 export class App {
@@ -94,8 +103,11 @@ export class App {
     maxLength(path.password, 1024);
     maxLength(path.confirmation, 1024);
   });
-  protected readonly approvalModel = signal<{ duration: ApprovalDuration }>({ duration: 'once' });
+  protected readonly approvalModel = signal<ApprovalPreference>(storedApprovalPreference());
   protected readonly approvalForm = form(this.approvalModel);
+  protected readonly approvalDuration = computed(() => this.approvalModel().duration);
+  /** Full access pre-ticks saved-permission consent; a caution is shown beside each box. */
+  protected readonly fullAccess = computed(() => this.approvalDuration() === 'until-revoked');
   private readonly databaseReviews = computed(
     () =>
       [...(this.snapshot()?.databases ?? []), ...(this.snapshot()?.operations ?? [])].map(
@@ -104,8 +116,9 @@ export class App {
     { equal: (a, b) => a.length === b.length && a.every((revision, i) => revision === b[i]) },
   );
   protected readonly sharingModel = linkedSignal(() => {
-    this.approvalModel(); // Changing duration or policy requires a new acknowledgement.
-    return { reviews: this.databaseReviews().map((revision) => ({ revision, accepted: false })) };
+    this.approvalDuration(); // Changing duration or policy requires a new acknowledgement.
+    const accepted = this.fullAccess();
+    return { reviews: this.databaseReviews().map((revision) => ({ revision, accepted })) };
   });
   protected readonly sharingForm = form(this.sharingModel, (path) => {
     disabled(path, () => this.busy());
@@ -162,6 +175,16 @@ export class App {
       if (!this.busy()) void this.refresh();
     }, 2000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    effect(() => storeApprovalPreference(this.approvalModel()));
+  }
+  /** The other window changed the shared preference; follow it here too. */
+  protected syncDuration(): void {
+    const stored = storedApprovalPreference();
+    const current = this.approvalModel();
+    // Turning remembering off elsewhere does not reset this window's current choice.
+    const next = stored.remember ? stored : { ...current, remember: false };
+    if (next.duration !== current.duration || next.remember !== current.remember)
+      this.approvalModel.set(next);
   }
   protected skipToContent(event: Event): void {
     // A hash link would navigate away from the custom-protocol document.
@@ -337,8 +360,9 @@ export class App {
     );
   }
   private clearSharingConsent(): void {
+    const accepted = this.fullAccess();
     this.sharingModel.update((model) => ({
-      reviews: model.reviews.map((review) => ({ ...review, accepted: false })),
+      reviews: model.reviews.map((review) => ({ ...review, accepted })),
     }));
   }
   protected acceptDataSharing(revision: string, event: Event): void {
@@ -346,7 +370,8 @@ export class App {
     this.sharingModel.update((model) => ({
       reviews: model.reviews.map((review) => ({
         ...review,
-        accepted: review.revision === revision && checked,
+        // Normally one consent at a time; full access keeps the other pre-ticked boxes.
+        accepted: review.revision === revision ? checked : this.fullAccess() && review.accepted,
       })),
     }));
   }
@@ -355,7 +380,7 @@ export class App {
     this.clearSharingConsent();
     if (
       await this.act(
-        () => this.api!.approve(name, this.approvalModel().duration, revision, accepted),
+        () => this.api!.approve(name, this.approvalDuration(), revision, accepted),
         'Approval saved for local clients.',
       )
     )

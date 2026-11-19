@@ -507,6 +507,13 @@
                       *tuiDropdown
                       [items]="durations"
                   /></tui-textfield>
+                  <label class="sharing-consent remember-duration">
+                    <input tuiCheckbox type="checkbox" [formField]="approvalForm.remember" />
+                    Remember after lock and restart
+                  </label>
+                  @if (fullAccess()) {
+                    <app-full-access-caution brief />
+                  }
                 </div>
                 <details class="duration-help">
                   <summary>How durations work</summary>
@@ -516,10 +523,11 @@
                     restarts, but the vault must be unlocked.
                   </p>
                   <p class="hint">
-                    New request cards inherit this selection; existing card choices stay unchanged.
-                    Saved API and database approvals use this selector. This preference applies to
-                    this window until restart. Commands always require a fresh one-attempt approval;
-                    this selector does not apply to them.
+                    Request cards follow this selection until you change a card's own duration.
+                    Saved API and database approvals use this selector. With Remember on, both
+                    windows share it across locks and restarts. With it off, it resets to one
+                    attempt when the vault locks or AgentKey restarts. Commands always require a
+                    fresh one-attempt approval; this selector does not apply to them.
                   </p>
                 </details>
               </div>
@@ -536,7 +544,7 @@
                 <app-http-review
                   [hidden]="inbox.active()?.key !== 'proposal:' + proposal.revision"
                   [proposal]="proposal"
-                  [defaultDuration]="approvalModel().duration"
+                  [defaultDuration]="approvalDuration()"
                   [busy]="busy()"
                   (approve)="approveProposal($event)"
                   (dismiss)="dismissProposal($event)"
@@ -598,6 +606,9 @@
                         their providers for the selected duration. Redaction is best-effort, not a
                         guarantee against encoded secrets.
                       </label>
+                    }
+                    @if (fullAccess()) {
+                      <app-full-access-caution />
                     }
                     <button
                       tuiButton
@@ -682,6 +693,9 @@
                       I consent to sharing the listed data for {{ database.name }} with connected
                       agents and their providers for the selected approval duration.
                     </label>
+                    @if (fullAccess()) {
+                      <app-full-access-caution />
+                    }
                     <button
                       tuiButton
                       size="m"

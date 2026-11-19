@@ -156,13 +156,15 @@ for (const packaged of [false, true]) {
       await expect(demoConsent).not.toBeChecked();
       await page.getByRole('button', { name: /^selected-copy SQLite/ }).click();
       await page.getByLabel('New approval duration', { exact: true }).click();
-      await page.getByRole('option', { name: '1 hour', exact: true }).click();
-      await expect(page.getByLabel('New approval duration', { exact: true })).toHaveValue('1 hour');
+      await page.getByRole('option', { name: '1 hour, then auto-revoke', exact: true }).click();
+      await expect(page.getByLabel('New approval duration', { exact: true })).toHaveValue(
+        '1 hour, then auto-revoke',
+      );
       await expect(page.getByRole('listbox')).toHaveCount(0);
       await expect(selectedConsent).not.toBeChecked();
       await expect(selectedApproval).toBeDisabled();
       await page.getByLabel('New approval duration', { exact: true }).click();
-      await page.getByRole('option', { name: 'One attempt', exact: true }).click();
+      await page.getByRole('option', { name: 'Normal: one attempt', exact: true }).click();
       await expect(page.getByRole('listbox')).toHaveCount(0);
       await selectedConsent.check();
       await selectedApproval.click();

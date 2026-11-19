@@ -1,14 +1,22 @@
-import { Component, computed, input, linkedSignal, output, untracked } from '@angular/core';
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { disabled, form, FormField } from '@angular/forms/signals';
 import { TuiButton, TuiCheckbox, TuiInput } from '@taiga-ui/core';
 import { TuiDataListWrapper, TuiSelect, TuiTextarea } from '@taiga-ui/kit';
 import { APPROVAL_DURATIONS, ApprovalDurationOptions } from './approval-duration';
+import { FullAccessCaution } from './full-access-caution';
 import type {
   ApprovalDuration,
   HttpMethod,
   HttpProposal,
   ProposalApproval,
 } from '../../shared/contracts';
+
+interface ReviewDraft {
+  duration: ApprovalDuration;
+  reusable: boolean;
+  paths: string;
+  methods: Record<HttpMethod, boolean>;
+}
 
 @Component({
   selector: 'app-http-review',
@@ -21,6 +29,7 @@ import type {
     TuiDataListWrapper,
     TuiTextarea,
     ApprovalDurationOptions,
+    FullAccessCaution,
   ],
   template: `
     <article class="operation-row http-review">
@@ -53,6 +62,9 @@ import type {
           Once means one attempt, even on failure. Approval does not send the request; the agent
           runs it afterward.
         </p>
+        @if (draft().duration === 'until-revoked') {
+          <app-full-access-caution />
+        }
         <label class="sharing-consent">
           <input tuiCheckbox type="checkbox" [formField]="consentForm.accepted" />
           I trust this destination and approve the displayed action{{
@@ -154,23 +166,44 @@ export class HttpReview {
   );
   protected readonly methods: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   protected readonly durations = APPROVAL_DURATIONS;
-  protected readonly draft = linkedSignal(() => ({
-    duration: untracked(this.defaultDuration),
-    reusable: false,
-    paths: this.destination().pathname,
-    methods: {
-      GET: this.review().operation.method === 'GET',
-      POST: this.review().operation.method === 'POST',
-      PUT: this.review().operation.method === 'PUT',
-      PATCH: this.review().operation.method === 'PATCH',
-      DELETE: this.review().operation.method === 'DELETE',
+  protected readonly draft = linkedSignal<
+    { review: HttpProposal; path: string; defaultDuration: ApprovalDuration },
+    ReviewDraft
+  >({
+    source: () => ({
+      review: this.review(),
+      path: this.destination().pathname,
+      defaultDuration: this.defaultDuration(),
+    }),
+    computation: (source, previous) => {
+      // Follow the shared default until this card's own duration is changed.
+      if (previous?.source.review === source.review) {
+        const draft = previous.value;
+        return draft.duration === previous.source.defaultDuration &&
+          draft.duration !== source.defaultDuration
+          ? { ...draft, duration: source.defaultDuration }
+          : draft;
+      }
+      const method = source.review.operation.method;
+      return {
+        duration: source.defaultDuration,
+        reusable: false,
+        paths: source.path,
+        methods: {
+          GET: method === 'GET',
+          POST: method === 'POST',
+          PUT: method === 'PUT',
+          PATCH: method === 'PATCH',
+          DELETE: method === 'DELETE',
+        },
+      };
     },
-  }));
-  protected readonly fields = form(this.draft, (path) => disabled(path, () => this.busy()));
-  protected readonly consent = linkedSignal(() => {
-    this.draft();
-    return { accepted: false };
   });
+  protected readonly fields = form(this.draft, (path) => disabled(path, () => this.busy()));
+  // Any draft change needs fresh consent; full access pre-ticks it (with a caution shown).
+  protected readonly consent = linkedSignal(() => ({
+    accepted: this.draft().duration === 'until-revoked',
+  }));
   protected readonly consentForm = form(this.consent, (path) => disabled(path, () => this.busy()));
   protected submit(): void {
     if (!this.consent().accepted || this.busy()) return;

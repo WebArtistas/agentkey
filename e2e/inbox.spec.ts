@@ -99,7 +99,7 @@ test('approval inbox groups, filters and reviews requests without losing drafts 
     await expect(list.getByRole('button')).toHaveCount(3);
     await expect(card).toContainText('alpha-read');
     await card.getByLabel('Allow this request', { exact: true }).click();
-    await page.getByRole('option', { name: '1 hour', exact: true }).click();
+    await page.getByRole('option', { name: '1 hour, then auto-revoke', exact: true }).click();
     await card.getByText('Advanced: reusable API permissions', { exact: true }).click();
     await review
       .getByRole('checkbox', { name: 'Let agents change requests within explicit rules' })
@@ -114,7 +114,9 @@ test('approval inbox groups, filters and reviews requests without losing drafts 
     await list.getByRole('button', { name: /^alpha-read/ }).focus();
     await page.keyboard.press('Enter');
     await expect(review).toBeFocused();
-    await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue('1 hour');
+    await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
+      '1 hour, then auto-revoke',
+    );
     await expect(card.getByLabel('Allowed paths (one per line)')).toHaveValue(
       '/v1/products\n/v1/products/*',
     );
@@ -147,7 +149,9 @@ test('approval inbox groups, filters and reviews requests without losing drafts 
     await card.getByRole('button', { name: 'Dismiss request' }).click();
     await expect(status.getByRole('button', { name: 'Needs review 2' })).toBeFocused();
     await list.getByRole('button', { name: /^alpha-read/ }).click();
-    await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue('1 hour');
+    await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
+      '1 hour, then auto-revoke',
+    );
     await review.getByRole('checkbox', { name: /I trust this destination/ }).check();
     await page.setViewportSize({ width: 1400, height: 950 });
     await page.screenshot({ path: 'test-results/approval-inbox.png', fullPage: true });
