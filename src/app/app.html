@@ -231,6 +231,7 @@
                 [initial]="initialItem()"
                 [busy]="busy()"
                 (save)="saveItem($event)"
+                (update)="updateItem($event)"
                 (cancel)="editingItem.set(false)"
               />
             }
@@ -249,7 +250,7 @@
                     <span class="secret-mask" role="img" aria-label="Values hidden">••••••••</span>
                     <div class="row-actions">
                       <button tuiButton appearance="flat" size="s" (click)="newItem(item)">
-                        Replace values</button
+                        Edit</button
                       ><button
                         tuiButton
                         appearance="flat"

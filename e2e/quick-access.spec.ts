@@ -73,7 +73,7 @@ test('compact management shares the vault, preserves drafts and enforces reviewe
     const login = panel
       .getByRole('article')
       .filter({ has: panel.getByRole('heading', { name: 'quick-login', exact: true }) });
-    await login.getByRole('button', { name: 'Replace values', exact: true }).click();
+    await login.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(panel.getByLabel('Password', { exact: true })).toHaveValue('');
     await panel.getByLabel('Username', { exact: true }).fill('synthetic-new-user');
     await panel.getByLabel('Password', { exact: true }).fill('synthetic-new-password');

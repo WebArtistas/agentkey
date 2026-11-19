@@ -24,6 +24,21 @@ export const itemSchema = z
       ctx.addIssue({ code: 'custom', message: 'Logins require username and password' });
     }
   });
+/** Edits an existing item. An empty value keeps the saved value of the `source` field. */
+export const itemUpdateSchema = z.strictObject({
+  name: nameSchema,
+  newName: nameSchema,
+  fields: z
+    .array(
+      z.strictObject({
+        name: nameSchema,
+        value: z.string().max(8192),
+        source: nameSchema.nullable(),
+      }),
+    )
+    .min(1)
+    .max(32),
+});
 export const httpMethodSchema = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 export const httpScopeSchema = z.strictObject({
   paths: z.array(z.string().min(1).max(512)).min(1).max(16),

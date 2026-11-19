@@ -10,6 +10,7 @@ import type {
   DatabaseResult,
   DatabaseTable,
   HttpProposal,
+  ItemInput,
   OperationInput,
   OperationSummary,
   PendingSummary,
@@ -20,6 +21,7 @@ import {
   agentCommandSchema,
   durationSchema,
   itemSchema,
+  itemUpdateSchema,
   nameSchema,
   operationSchema,
   proposalSchema,
@@ -123,23 +125,62 @@ export class Vault {
   }
   saveItem(input: unknown): void {
     const item = parseInput(itemSchema, input);
+    this.replaceItem(item.name, item);
+  }
+  /** Renames and/or replaces chosen values without re-entering the others. */
+  updateItem(input: unknown): void {
+    const update = parseInput(itemUpdateSchema, input);
+    const existing = this.data().items.find((item) => item.name === update.name);
+    if (!existing) throw new SafeError('That item no longer exists.');
+    if (
+      update.newName !== update.name &&
+      this.data().items.some((item) => item.name === update.newName)
+    )
+      throw new SafeError('Another item already uses that name.');
+    const fields = update.fields.map((field) => {
+      if (field.value) return { name: field.name, value: field.value };
+      const kept = existing.fields.find((entry) => entry.name === field.source);
+      if (!kept) throw new SafeError(`Enter a value for ${field.name}.`);
+      return { name: field.name, value: kept.value };
+    });
+    this.replaceItem(
+      update.name,
+      parseInput(itemSchema, { name: update.newName, kind: existing.kind, fields }),
+    );
+  }
+  private replaceItem(previous: string, item: ItemInput): void {
     const data = this.data();
-    this.discardItemCommands(item.name);
-    this.discardItemProposals(item.name);
-    // Rotation invalidates grants, even if an operation keeps its name.
+    for (const name of new Set([previous, item.name])) {
+      this.discardItemCommands(name);
+      this.discardItemProposals(name);
+    }
+    // Rotation or renaming invalidates grants, even if an operation keeps its name.
     const affected = new Set(
       [...data.operations, ...data.databases]
-        .filter((operation) => 'item' in operation && operation.item === item.name)
+        .filter((operation) => 'item' in operation && operation.item === previous)
         .map((operation) => operation.name),
     );
     for (const operation of data.operations.filter((operation) => affected.has(operation.name)))
-      validateOperation(operation, item);
+      validateOperation({ ...operation, item: item.name }, item);
     for (const database of data.databases.filter((entry) => affected.has(entry.name)))
-      databaseSecret(database, item);
+      if ('item' in database) databaseSecret({ ...database, item: item.name }, item);
     this.abortOperations(affected);
     this.mutate(
       (next) => {
-        next.items = [...next.items.filter((existing) => existing.name !== item.name), item];
+        next.items = [
+          ...next.items.filter(
+            (existing) => existing.name !== previous && existing.name !== item.name,
+          ),
+          item,
+        ];
+        next.operations = next.operations.map((operation) =>
+          operation.item === previous ? { ...operation, item: item.name } : operation,
+        );
+        next.databases = next.databases.map((database) =>
+          'item' in database && database.item === previous
+            ? { ...database, item: item.name }
+            : database,
+        );
         next.grants = next.grants.filter((grant) => !affected.has(grant.operation));
       },
       'saved-item',

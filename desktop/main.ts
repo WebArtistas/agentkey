@@ -286,6 +286,7 @@ async function desktop(): Promise<void> {
     setImmediate(lock);
   });
   handle('vault:save-item', (input) => owner.saveItem(input));
+  handle('vault:update-item', (input) => owner.updateItem(input));
   handle('vault:delete-item', (input) => owner.deleteItem(input));
   handle('vault:save-operation', (input) => owner.saveOperation(input));
   handle('vault:approve-proposal', (input) => owner.approveProposal(input));

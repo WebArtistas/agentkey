@@ -131,6 +131,114 @@ test('operation changes invalidate grants and item deletion cascades', async (t)
   assert.equal(vault.snapshot().grants.length, 0);
 });
 
+test('editing renames or replaces chosen values and keeps the rest', async (t) => {
+  const seen: string[] = [];
+  const vault = fixture(t, async (_operation, headers) => {
+    seen.push(headers['authorization'] ?? '');
+    return 202;
+  });
+  vault.approve(operation.name, 'hour');
+  // Rename only: the saved value is kept, references follow, approvals are revoked.
+  vault.updateItem({
+    name: item.name,
+    newName: 'renamed-key',
+    fields: [{ name: 'value', value: '', source: 'value' }],
+  });
+  const snapshot = vault.snapshot();
+  assert.deepEqual(
+    snapshot.items.map((entry) => entry.name),
+    ['renamed-key'],
+  );
+  assert.equal(snapshot.operations[0]?.item, 'renamed-key');
+  assert.equal(snapshot.grants.length, 0);
+  await assert.rejects(vault.run(operation.name), /Approval required/);
+  vault.approve(operation.name, 'hour');
+  await vault.run(operation.name);
+  assert.deepEqual(seen, [`Bearer ${secret}`]);
+  // Value only, without renaming.
+  vault.updateItem({
+    name: 'renamed-key',
+    newName: 'renamed-key',
+    fields: [{ name: 'value', value: 'rotated-only-value', source: 'value' }],
+  });
+  vault.approve(operation.name, 'hour');
+  await vault.run(operation.name);
+  assert.deepEqual(seen, [`Bearer ${secret}`, 'Bearer rotated-only-value']);
+  // A login can change only its password.
+  vault.saveItem({
+    name: 'site-login',
+    kind: 'login',
+    fields: [
+      { name: 'username', value: 'synthetic-user' },
+      { name: 'password', value: 'synthetic-old' },
+    ],
+  });
+  vault.updateItem({
+    name: 'site-login',
+    newName: 'site-login',
+    fields: [
+      { name: 'username', value: '', source: 'username' },
+      { name: 'password', value: 'synthetic-new', source: 'password' },
+    ],
+  });
+  assert.deepEqual(vault.snapshot().items.find((entry) => entry.name === 'site-login')?.fields, [
+    'username',
+    'password',
+  ]);
+  assert.throws(
+    () =>
+      vault.updateItem({
+        name: 'site-login',
+        newName: 'renamed-key',
+        fields: [
+          { name: 'username', value: '', source: 'username' },
+          { name: 'password', value: '', source: 'password' },
+        ],
+      }),
+    /already uses that name/,
+  );
+  assert.throws(
+    () =>
+      vault.updateItem({
+        name: 'renamed-key',
+        newName: 'renamed-key',
+        fields: [{ name: 'value', value: '', source: null }],
+      }),
+    /Enter a value/,
+  );
+  assert.throws(
+    () =>
+      vault.updateItem({
+        name: 'missing-item',
+        newName: 'missing-item',
+        fields: [{ name: 'value', value: 'x', source: null }],
+      }),
+    /no longer exists/,
+  );
+  // An edit that breaks a field used by an operation is rejected without changes.
+  vault.saveItem({
+    name: 'group-key',
+    kind: 'group',
+    fields: [{ name: 'API_KEY', value: 'synthetic-group' }],
+  });
+  vault.saveOperation({
+    ...operation,
+    name: 'group-job',
+    item: 'group-key',
+    bindings: [{ header: 'Authorization', field: 'API_KEY', prefix: 'Bearer ' }],
+  });
+  assert.throws(() =>
+    vault.updateItem({
+      name: 'group-key',
+      newName: 'group-key',
+      fields: [{ name: 'OTHER_KEY', value: '', source: 'API_KEY' }],
+    }),
+  );
+  assert.deepEqual(vault.snapshot().items.find((entry) => entry.name === 'group-key')?.fields, [
+    'API_KEY',
+  ]);
+});
+
 test('expiry is checked at execution, not only when access was requested', async (t) => {
   const vault = fixture(t);
   const now = Date.now();

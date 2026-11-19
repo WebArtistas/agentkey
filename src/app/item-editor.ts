@@ -1,16 +1,23 @@
-import { Component, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { applyEach, form, FormField, maxLength, pattern, required } from '@angular/forms/signals';
 import { TuiButton, TuiInput } from '@taiga-ui/core';
-import type { ItemInput, ItemKind, ItemSummary } from '../../shared/contracts';
+import type { ItemInput, ItemKind, ItemSummary, ItemUpdate } from '../../shared/contracts';
 import { PasswordToggle } from './password-toggle';
+import { generatePassword } from './password-generator';
+
+interface EditorDraft {
+  name: string;
+  kind: ItemKind;
+  fields: { name: string; value: string; source: string | null }[];
+}
 
 @Component({
   selector: 'app-item-editor',
   imports: [FormField, TuiButton, TuiInput, PasswordToggle],
   template: `
-    <form class="editor" (submit)="$event.preventDefault(); save.emit(draft())" autocomplete="off">
+    <form class="editor" (submit)="$event.preventDefault(); submit()" autocomplete="off">
       <div class="section-heading">
-        <h2>{{ initial() ? 'Replace secret values' : 'New vault item' }}</h2>
+        <h2>{{ initial() ? 'Edit ' + initial()!.name : 'New vault item' }}</h2>
         <button tuiButton appearance="flat" size="s" type="button" (click)="cancel.emit()">
           Cancel
         </button>
@@ -55,6 +62,7 @@ import { PasswordToggle } from './password-toggle';
             <input
               tuiInput
               [formField]="field.value"
+              [placeholder]="field.source().value() ? 'Leave blank to keep current' : ''"
               [type]="
                 (draft().kind === 'login' && index === 0) || visibility.visible()
                   ? 'text'
@@ -63,6 +71,25 @@ import { PasswordToggle } from './password-toggle';
               autocomplete="off"
               spellcheck="false"
             />
+            @if (draft().kind !== 'login' || index !== 0) {
+              <button
+                tuiButton
+                appearance="flat"
+                size="s"
+                type="button"
+                [attr.aria-label]="
+                  'Generate ' +
+                  (draft().kind === 'group'
+                    ? 'secret value ' + (index + 1)
+                    : draft().kind === 'login'
+                      ? 'password'
+                      : 'secret value')
+                "
+                (click)="generate(index)"
+              >
+                Generate
+              </button>
+            }
             <button
               tuiButton
               appPasswordToggle
@@ -105,10 +132,17 @@ import { PasswordToggle } from './password-toggle';
         </button>
       }
       <p class="hint">
-        Agents see names, never these values. Saving an existing name replaces its fields and
-        revokes related approvals. Keep names non-sensitive.
+        Agents see names, never these values. Generate fills a random 24-character value; use Show
+        to copy it before saving, because AgentKey never displays saved values.
+        @if (initial()) {
+          Blank fields keep their saved values. Saving renames linked operations and databases and
+          revokes their approvals.
+        } @else {
+          Saving an existing name replaces its fields and revokes related approvals.
+        }
+        Keep names non-sensitive.
       </p>
-      <button tuiButton type="submit" [disabled]="busy()">
+      <button tuiButton type="submit" [disabled]="busy() || (!!initial() && !changed())">
         {{ busy() ? 'Saving…' : 'Save encrypted item' }}
       </button>
     </form>
@@ -118,21 +152,23 @@ export class ItemEditor {
   readonly initial = input<ItemSummary | null>(null);
   readonly busy = input(false);
   readonly save = output<ItemInput>();
+  readonly update = output<ItemUpdate>();
   readonly cancel = output<void>();
   protected readonly kinds: { value: ItemKind; label: string }[] = [
     { value: 'secret', label: 'Single secret' },
     { value: 'login', label: 'Login' },
     { value: 'group', label: 'Variable group' },
   ];
-  protected readonly draft = linkedSignal<ItemInput>(() => {
+  /** `source` names the saved field whose value a blank edit keeps; null for new fields. */
+  protected readonly draft = linkedSignal<EditorDraft>(() => {
     const item = this.initial();
     return item
       ? {
           name: item.name,
           kind: item.kind,
-          fields: item.fields.map((name) => ({ name, value: '' })),
+          fields: item.fields.map((name) => ({ name, value: '', source: name })),
         }
-      : { name: '', kind: 'secret', fields: [{ name: 'value', value: '' }] };
+      : { name: '', kind: 'secret', fields: [{ name: 'value', value: '', source: null }] };
   });
   protected readonly fields = form(this.draft, (path) => {
     required(path.name);
@@ -141,10 +177,31 @@ export class ItemEditor {
     applyEach(path.fields, (field) => {
       required(field.name);
       maxLength(field.name, 64);
-      required(field.value);
+      required(field.value, { when: ({ valueOf }) => valueOf(field.source) === null });
       maxLength(field.value, 8192);
     });
   });
+  protected readonly changed = computed(() => {
+    const item = this.initial();
+    const draft = this.draft();
+    return (
+      !item ||
+      draft.name !== item.name ||
+      draft.fields.length !== item.fields.length ||
+      draft.fields.some((field, i) => field.value !== '' || field.name !== item.fields[i])
+    );
+  });
+  protected submit(): void {
+    const item = this.initial();
+    const draft = this.draft();
+    if (item) this.update.emit({ name: item.name, newName: draft.name, fields: draft.fields });
+    else
+      this.save.emit({
+        name: draft.name,
+        kind: draft.kind,
+        fields: draft.fields.map(({ name, value }) => ({ name, value })),
+      });
+  }
   protected changeKind(kind: ItemKind): void {
     this.draft.update((item) => ({
       ...item,
@@ -154,11 +211,21 @@ export class ItemEditor {
         : kind === 'secret'
           ? ['value']
           : ['API_KEY']
-      ).map((name) => ({ name, value: '' })),
+      ).map((name) => ({ name, value: '', source: null })),
+    }));
+  }
+  protected generate(index: number): void {
+    const value = generatePassword();
+    this.draft.update((item) => ({
+      ...item,
+      fields: item.fields.map((field, i) => (i === index ? { ...field, value } : field)),
     }));
   }
   protected add(): void {
-    this.draft.update((item) => ({ ...item, fields: [...item.fields, { name: '', value: '' }] }));
+    this.draft.update((item) => ({
+      ...item,
+      fields: [...item.fields, { name: '', value: '', source: null }],
+    }));
   }
   protected remove(index: number): void {
     this.draft.update((item) => ({

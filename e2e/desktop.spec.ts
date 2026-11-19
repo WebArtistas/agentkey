@@ -72,8 +72,41 @@ test('desktop creates all item types, approves an agent, revokes and locks', asy
     await page.getByLabel('Username', { exact: true }).fill('test-user');
     await page.getByLabel('Password', { exact: true }).fill('synthetic-login-password');
     await checkPasswordToggle(page, 'Password', 'password');
+    await expect(page.getByRole('button', { name: 'Generate username', exact: true })).toHaveCount(
+      0,
+    );
+    await page.getByRole('button', { name: 'Generate password', exact: true }).click();
+    const generated = await page.getByLabel('Password', { exact: true }).inputValue();
+    expect(generated).toMatch(/^[A-Za-z2-9\-_.~!@#%^*+=]{24}$/);
+    await page.getByRole('button', { name: 'Generate password', exact: true }).click();
+    await expect(page.getByLabel('Password', { exact: true })).not.toHaveValue(generated);
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'password');
     await expect(page.getByRole('button', { name: 'Show username', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Save encrypted item' }).click();
+    await expect(page.getByRole('heading', { name: 'test-login', exact: true })).toBeVisible();
+    // Edit renames without re-entering values, or changes only the password.
+    const loginRow = () =>
+      page
+        .getByRole('article')
+        .filter({ has: page.getByRole('heading', { name: /^(test-login|site-login)$/ }) });
+    await loginRow().getByRole('button', { name: 'Edit', exact: true }).click();
+    const saveEdit = page.getByRole('button', { name: 'Save encrypted item' });
+    await expect(saveEdit).toBeDisabled();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute(
+      'placeholder',
+      'Leave blank to keep current',
+    );
+    await page.getByLabel('Item name', { exact: true }).fill('site-login');
+    await saveEdit.click();
+    await expect(page.getByRole('heading', { name: 'site-login', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'test-login', exact: true })).toHaveCount(0);
+    await loginRow().getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Generate password', exact: true }).click();
+    await saveEdit.click();
+    await expect(page.getByText('Item updated. Related approvals were revoked.')).toBeVisible();
+    await loginRow().getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByLabel('Item name', { exact: true }).fill('test-login');
+    await saveEdit.click();
     await expect(page.getByRole('heading', { name: 'test-login', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Add item', exact: true }).click();
     await page.getByRole('button', { name: 'Variable group', exact: true }).click();

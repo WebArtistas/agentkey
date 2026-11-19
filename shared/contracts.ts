@@ -8,6 +8,12 @@ export interface ItemInput {
   kind: ItemKind;
   fields: SecretField[];
 }
+/** Edit an existing item: an empty value keeps the saved value of `source`. */
+export interface ItemUpdate {
+  name: string;
+  newName: string;
+  fields: { name: string; value: string; source: string | null }[];
+}
 export interface ItemSummary {
   name: string;
   kind: ItemKind;
@@ -176,6 +182,7 @@ export interface DesktopApi {
   unlock(password: string): Promise<Result<void>>;
   lock(): Promise<Result<void>>;
   saveItem(item: ItemInput): Promise<Result<void>>;
+  updateItem(update: ItemUpdate): Promise<Result<void>>;
   deleteItem(name: string): Promise<Result<void>>;
   saveOperation(operation: OperationInput): Promise<Result<void>>;
   approveProposal(input: ProposalApproval): Promise<Result<void>>;

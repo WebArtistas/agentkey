@@ -19,6 +19,7 @@ import type {
   SQLiteSelection,
   SQLiteSetupInput,
   ItemInput,
+  ItemUpdate,
   ItemSummary,
   OperationInput,
   ProposalApproval,
@@ -250,6 +251,15 @@ export class App {
       await this.act(
         () => this.api!.saveItem(item),
         'Item encrypted and saved. Related approvals were revoked.',
+      )
+    )
+      this.editingItem.set(false);
+  }
+  protected async updateItem(update: ItemUpdate): Promise<void> {
+    if (
+      await this.act(
+        () => this.api!.updateItem(update),
+        'Item updated. Related approvals were revoked.',
       )
     )
       this.editingItem.set(false);
