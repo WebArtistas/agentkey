@@ -6,6 +6,8 @@ const api: DesktopApi = {
   initialize: (password) => ipcRenderer.invoke('vault:initialize', password),
   unlock: (password) => ipcRenderer.invoke('vault:unlock', password),
   lock: () => ipcRenderer.invoke('vault:lock'),
+  revealField: (item, field, password) =>
+    ipcRenderer.invoke('vault:reveal-field', { item, field, password }),
   saveItem: (item) => ipcRenderer.invoke('vault:save-item', item),
   updateItem: (update) => ipcRenderer.invoke('vault:update-item', update),
   deleteItem: (name) => ipcRenderer.invoke('vault:delete-item', name),

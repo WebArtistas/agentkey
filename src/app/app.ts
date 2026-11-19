@@ -1,10 +1,12 @@
 import { DatePipe } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
   effect,
   inject,
+  Injector,
   linkedSignal,
   signal,
   viewChild,
@@ -48,6 +50,9 @@ declare global {
     agentkey?: DesktopApi;
   }
 }
+type Reveal = { item: string; field: string } & (
+  { state: 'prompt'; error?: string } | { state: 'checking' } | { state: 'visible'; value: string }
+);
 type Page = 'vault' | 'operations' | 'databases' | 'access' | 'activity' | 'connect';
 
 @Component({
@@ -74,6 +79,9 @@ type Page = 'vault' | 'operations' | 'databases' | 'access' | 'activity' | 'conn
   ],
   templateUrl: './app.html',
   host: {
+    '(window:blur)': 'reveal.set(null)',
+    '(window:agentkey-conceal)': 'reveal.set(null)',
+    '(document:visibilitychange)': 'reveal.set(null)',
     '(window:focus)': 'focused()',
     '(window:keydown.escape)': 'dismiss($event)',
     '(window:agentkey-approvals)': 'openApprovals()',
@@ -82,6 +90,7 @@ type Page = 'vault' | 'operations' | 'databases' | 'access' | 'activity' | 'conn
 })
 export class App {
   private readonly api = window.agentkey;
+  private readonly injector = inject(Injector);
   protected readonly compact =
     new URLSearchParams(window.location.search).get('view') === 'compact';
   protected readonly snapshot = signal<VaultSnapshot | null>(null);
@@ -89,6 +98,7 @@ export class App {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly failure = signal('');
+  protected readonly reveal = signal<Reveal | null>(null);
   protected readonly editingItem = signal(false);
   protected readonly initialItem = signal<ItemSummary | null>(null);
   protected readonly editingOperation = signal(false);
@@ -203,6 +213,13 @@ export class App {
   protected dismiss(event?: Event): void {
     // Escape first belongs to an open choice list, not its surrounding tray panel.
     if (event && document.querySelector('[role="listbox"]')) return;
+    if (this.reveal()) {
+      this.reveal.set(null);
+      if (event) {
+        event.preventDefault();
+        return;
+      }
+    }
     if (this.compact && !event?.defaultPrevented) {
       event?.preventDefault();
       void this.api?.hidePanel().catch(() => this.failure.set('Unable to hide quick access.'));
@@ -212,6 +229,7 @@ export class App {
     await this.act(() => this.api!.showWindow(view), '');
   }
   protected navigate(page: Page): void {
+    this.reveal.set(null);
     this.clearSharingConsent();
     void this.cancelSQLite();
     this.page.set(page);
@@ -238,15 +256,51 @@ export class App {
     this.authModel.set({ password: '', confirmation: '' });
   }
   protected async lock(): Promise<void> {
+    this.reveal.set(null);
     this.operationDetail.set(null);
     this.clearSharingConsent();
     await this.act(() => this.api!.lock(), 'Vault locked.');
   }
+  protected async showSavedField(
+    target: Reveal,
+    input: HTMLInputElement,
+    toggle: HTMLButtonElement,
+  ): Promise<void> {
+    if (target !== this.reveal() || target.state !== 'prompt' || !input.value) return;
+    const { item, field } = target;
+    const checking = { item, field, state: 'checking' } as const;
+    this.reveal.set(checking);
+    let next: Reveal;
+    try {
+      const request = this.api!.revealField(item, field, input.value);
+      input.value = '';
+      const result = await request;
+      next = result.ok
+        ? { item, field, state: 'visible', value: result.value }
+        : { item, field, state: 'prompt', error: result.error };
+    } catch {
+      next = { item, field, state: 'prompt', error: 'Unable to show this value.' };
+    } finally {
+      input.value = '';
+    }
+    // Concealment or switching fields invalidates pending results and focus moves.
+    if (this.reveal() !== checking) return;
+    this.reveal.set(next);
+    afterNextRender(
+      () => {
+        if (this.reveal() === next && document.activeElement === document.body)
+          (next.state === 'visible' ? toggle : input).focus();
+      },
+      { injector: this.injector },
+    );
+  }
   protected newItem(item: ItemSummary | null = null): void {
+    this.reveal.set(null);
     this.initialItem.set(item);
     this.editingItem.set(true);
   }
   protected async saveItem(item: ItemInput): Promise<void> {
+    this.reveal.set(null);
     if (
       await this.act(
         () => this.api!.saveItem(item),
@@ -256,6 +310,7 @@ export class App {
       this.editingItem.set(false);
   }
   protected async updateItem(update: ItemUpdate): Promise<void> {
+    this.reveal.set(null);
     if (
       await this.act(
         () => this.api!.updateItem(update),
@@ -415,6 +470,14 @@ export class App {
       if (id !== this.refreshId) return;
       if (result.ok) {
         if (!result.value.unlocked) this.operationDetail.set(null);
+        const target = this.reveal();
+        if (
+          target &&
+          !result.value.items.some(
+            (item) => item.name === target.item && item.fields.includes(target.field),
+          )
+        )
+          this.reveal.set(null);
         this.snapshot.set(result.value);
       } else this.failure.set(result.error);
     } catch {

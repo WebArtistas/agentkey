@@ -673,10 +673,31 @@ main:focus {
   margin-top: 0.1rem;
   font-size: 1.2rem;
 }
-.item-detail p {
-  margin: 0.35rem 0 0;
-  color: @muted;
-  font-size: 0.76rem;
+.saved-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.saved-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+.reveal-form {
+  display: grid;
+  gap: 0.5rem;
+}
+.reveal-form button {
+  justify-self: start;
+}
+.saved-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 .item-footer {
   grid-column: 1 / -1;
@@ -687,11 +708,6 @@ main:focus {
   gap: 0.5rem;
   padding-top: 0.5rem;
   border-top: 1px dashed @rule;
-}
-.secret-mask {
-  letter-spacing: 0.25em;
-  color: #6f7368;
-  font-size: 0.8rem;
 }
 .item-row .delete-confirm {
   grid-column: 1 / -1;

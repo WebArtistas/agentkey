@@ -1,4 +1,11 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  scrypt,
+  scryptSync,
+  timingSafeEqual,
+} from 'node:crypto';
 import {
   closeSync,
   existsSync,
@@ -15,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { dataSchema, parseInput, SafeError, type VaultData } from './schema';
 
+const KDF = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
 const MAX_FILE_SIZE = 4 * 1024 * 1024;
 const envelopeSchema = z.strictObject({
   version: z.literal(1),
@@ -67,6 +75,28 @@ export class VaultStorage {
   }
   get unlocked(): boolean {
     return this.#key !== undefined;
+  }
+
+  #verifying = false;
+  async verifyPassphrase(password: string): Promise<void> {
+    const salt = this.#salt;
+    if (!this.#key || !salt) throw new SafeError('The vault is locked.');
+    if (this.#verifying) throw new SafeError('A passphrase check is already in progress.');
+    this.#verifying = true;
+    try {
+      const candidate = await new Promise<Buffer>((resolve, reject) =>
+        scrypt(password, salt, 32, KDF, (error, key) => (error ? reject(error) : resolve(key))),
+      );
+      try {
+        // The user may have locked and reopened the vault during derivation.
+        if (salt !== this.#salt || !this.#key || !timingSafeEqual(candidate, this.#key))
+          throw new SafeError('Unable to show this value. Check your vault passphrase.');
+      } finally {
+        candidate.fill(0);
+      }
+    } finally {
+      this.#verifying = false;
+    }
   }
 
   initialize(password: string, data: VaultData): void {
@@ -140,6 +170,6 @@ export class VaultStorage {
     this.#salt = undefined;
   }
   private deriveKey(password: string, salt: Buffer): Buffer {
-    return scryptSync(password, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 });
+    return scryptSync(password, salt, 32, KDF);
   }
 }

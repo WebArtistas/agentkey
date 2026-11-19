@@ -22,6 +22,7 @@ import {
   durationSchema,
   itemSchema,
   itemUpdateSchema,
+  revealFieldSchema,
   nameSchema,
   operationSchema,
   proposalSchema,
@@ -122,6 +123,15 @@ export class Vault {
       })),
       audit: structuredClone(data?.audit ?? []),
     };
+  }
+  async revealField(input: unknown): Promise<string> {
+    const { item, field, password } = parseInput(revealFieldSchema, input);
+    await this.storage.verifyPassphrase(password);
+    const saved = this.data()
+      .items.find((entry) => entry.name === item)
+      ?.fields.find((entry) => entry.name === field);
+    if (!saved) throw new SafeError('That field no longer exists.');
+    return saved.value;
   }
   saveItem(input: unknown): void {
     const item = parseInput(itemSchema, input);

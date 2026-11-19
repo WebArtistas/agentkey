@@ -285,6 +285,7 @@ async function desktop(): Promise<void> {
     owner.lock();
     setImmediate(lock);
   });
+  handle('vault:reveal-field', (input) => owner.revealField(input));
   handle('vault:save-item', (input) => owner.saveItem(input));
   handle('vault:update-item', (input) => owner.updateItem(input));
   handle('vault:delete-item', (input) => owner.deleteItem(input));

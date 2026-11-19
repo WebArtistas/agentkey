@@ -244,10 +244,73 @@
                   <div class="item-detail">
                     <span class="eyebrow">{{ item.kind }}</span>
                     <h2>{{ item.name }}</h2>
-                    <p class="mono">{{ item.fields.join(' · ') }}</p>
+                  </div>
+                  <div class="saved-fields">
+                    @for (field of item.fields; track field) {
+                      @let target = reveal();
+                      @let selected = target?.item === item.name && target?.field === field;
+                      <div class="saved-field">
+                        <span class="mono">{{ field }}</span>
+                        <button
+                          tuiButton
+                          appearance="flat"
+                          size="s"
+                          type="button"
+                          #fieldToggle
+                          [disabled]="busy()"
+                          [attr.aria-expanded]="selected"
+                          [attr.aria-label]="
+                            (selected ? 'Hide ' : 'Show ') + item.name + ' ' + field
+                          "
+                          (click)="
+                            reveal.set(
+                              selected ? null : { item: item.name, field, state: 'prompt' }
+                            )
+                          "
+                        >
+                          {{ selected ? 'Hide' : 'Show' }}
+                        </button>
+                      </div>
+                      @if (selected && target) {
+                        @if (target.state === 'visible') {
+                          <code class="saved-value">{{ target.value }}</code>
+                        } @else {
+                          <form
+                            class="reveal-form"
+                            (submit)="
+                              $event.preventDefault();
+                              showSavedField(target, passphrase, fieldToggle)
+                            "
+                          >
+                            <tui-textfield [tuiTextfieldCleaner]="false">
+                              <label tuiLabel>Vault passphrase</label>
+                              <input
+                                tuiInput
+                                #passphrase
+                                type="password"
+                                autocomplete="off"
+                                required
+                                maxlength="1024"
+                                [disabled]="target.state === 'checking'"
+                              />
+                            </tui-textfield>
+                            @if (target.state === 'prompt' && target.error) {
+                              <p role="alert">{{ target.error }}</p>
+                            }
+                            <button
+                              tuiButton
+                              type="submit"
+                              size="s"
+                              [disabled]="target.state === 'checking'"
+                            >
+                              {{ target.state === 'checking' ? 'Checking…' : 'Reveal value' }}
+                            </button>
+                          </form>
+                        }
+                      }
+                    }
                   </div>
                   <div class="item-footer">
-                    <span class="secret-mask" role="img" aria-label="Values hidden">••••••••</span>
                     <div class="row-actions">
                       <button tuiButton appearance="flat" size="s" (click)="newItem(item)">
                         Edit</button
@@ -255,7 +318,7 @@
                         tuiButton
                         appearance="flat"
                         size="s"
-                        (click)="deleting.set(item.name)"
+                        (click)="reveal.set(null); deleting.set(item.name)"
                       >
                         Delete
                       </button>

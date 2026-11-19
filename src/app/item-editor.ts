@@ -132,8 +132,8 @@ interface EditorDraft {
         </button>
       }
       <p class="hint">
-        Agents see names, never these values. Generate fills a random 24-character value; use Show
-        to copy it before saving, because AgentKey never displays saved values.
+        Agents see names, never these values. Generate fills a random 24-character value. To view a
+        saved field, choose Show in the vault and enter your vault passphrase.
         @if (initial()) {
           Blank fields keep their saved values. Saving renames linked operations and databases and
           revokes their approvals.

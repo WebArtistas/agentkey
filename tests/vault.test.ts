@@ -56,6 +56,23 @@ test('values stay encrypted on disk and absent from all snapshots', (t) => {
   assert.equal(vault.snapshot().items[0]?.fields[0], 'value');
 });
 
+test('desktop reveal verifies each field request and never crosses the agent boundary', async (t) => {
+  const vault = fixture(t);
+  const input = { item: item.name, field: 'value', password };
+  const before = vault.snapshot();
+  assert.equal(await vault.revealField(input), secret);
+  await assert.rejects(vault.revealField({ ...input, password: 'wrong' }), /passphrase/);
+  await assert.rejects(vault.revealField({ ...input, field: 'missing' }), /no longer exists/);
+  await assert.rejects(vault.dispatch({ action: 'reveal-field', ...input }));
+  assert.deepEqual(vault.snapshot(), before);
+  const pending = vault.revealField(input);
+  vault.lock();
+  vault.unlock(password);
+  await assert.rejects(pending);
+  vault.lock();
+  await assert.rejects(vault.revealField(input), /locked/);
+});
+
 test('tampering and malformed envelopes fail closed', (t) => {
   const vault = fixture(t);
   const envelope = JSON.parse(readFileSync(vault.storage.path, 'utf8'));

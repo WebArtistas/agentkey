@@ -178,6 +178,7 @@ export interface VaultSnapshot {
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 export interface DesktopApi {
   snapshot(): Promise<Result<VaultSnapshot>>;
+  revealField(item: string, field: string, password: string): Promise<Result<string>>;
   initialize(password: string): Promise<Result<void>>;
   unlock(password: string): Promise<Result<void>>;
   lock(): Promise<Result<void>>;

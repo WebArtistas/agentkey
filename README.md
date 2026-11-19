@@ -21,7 +21,7 @@ AgentKey is an Apache-2.0 desktop vault with a local stdio MCP server and CLI. S
 
 AgentKey is a credential broker, not an agent runtime or manager. Users choose, run and isolate their agents. Standard MCP requires neither Docker nor an AgentKey-specific runner.
 
-No raw-secret getter, unapproved command execution, export into an existing agent shell, browser autofill, cloud synchronization, mobile/iOS app, built-in scheduler or account recovery is included. A Login item can authenticate a supported API using HTTP Basic; it does not fill website forms.
+No agent-facing raw-secret getter, unapproved command execution, export into an existing agent shell, browser autofill, cloud synchronization, mobile/iOS app, built-in scheduler or account recovery is included. A Login item can authenticate a supported API using HTTP Basic; it does not fill website forms.
 
 ## Run from source
 
@@ -67,7 +67,7 @@ before reinstalling after moving the checkout, or to uninstall the menu entry.
 ## First use
 
 1. Create a vault with a master passphrase of at least 14 characters. There is no recovery service.
-2. Add a **Single secret**, **Login**, or **Variable group**. Names are visible to local agents; use non-sensitive labels. **Generate** fills a secret field with a random 24-character value from the system CSPRNG; use **Show** to copy it before saving, because saved values are never displayed again. **Edit** renames an item or changes chosen values; leave a field blank to keep its saved value. Renaming updates linked operations and databases; any edit revokes their approvals.
+2. Add a **Single secret**, **Login**, or **Variable group**. Names are visible to local agents; use non-sensitive labels. **Generate** fills a secret field with a random 24-character value from the system CSPRNG. To see a saved value, open **Vault**, click **Show** beside the field, enter your vault passphrase and select **Reveal value**. Only that field appears. Click **Hide** or switch windows to conceal it; showing it again requires the passphrase again. **Edit** renames an item or changes chosen values; leave a field blank to keep its saved value. Renaming updates linked operations and databases; any edit revokes their approvals.
 3. Connect your agent using **Connect an agent**. Ask it to propose an HTTPS request using the saved item by name. No credential copying or HTTPS certificate setup is needed.
 4. Open **Approvals → Needs review** and select a request. Review the destination, method, secret mapping, exact body and proposed JSON fields. Request details and **Advanced: reusable API permissions** expand when needed. The agent cannot approve, replace a policy or enable reusable permissions itself.
 5. Leave the default **One attempt** for a single attempt. Accept the displayed action and, when returning data, sharing with the agent/provider. Approval saves the policy but does not send the request; the agent runs it afterward.

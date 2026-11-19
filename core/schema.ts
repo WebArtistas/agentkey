@@ -3,6 +3,11 @@ import { databaseReadSchema, databaseSchema } from './database-schema';
 import { commandProposalSchema, commandRunSchema } from './command-schema';
 
 export const nameSchema = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/);
+export const revealFieldSchema = z.strictObject({
+  item: nameSchema,
+  field: nameSchema,
+  password: z.string().min(1).max(1024),
+});
 const fieldSchema = z.strictObject({ name: nameSchema, value: z.string().min(1).max(8192) });
 export const itemSchema = z
   .strictObject({
