@@ -855,6 +855,35 @@ app-approval-inbox {
   font-size: 0.8rem;
   color: @muted;
 }
+.remember-duration.auto-approve {
+  color: @vermilion;
+  font-weight: 560;
+}
+.auto-approve-hint {
+  margin: 0.25rem 0 0 2.25rem;
+  font-size: 0.76rem;
+}
+.auto-approve-status {
+  color: #f2a08c;
+  font-weight: 650;
+}
+.auto-approve-pill {
+  margin-right: auto;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid fade(@vermilion, 35%);
+  border-radius: 999px;
+  background: @vermilion-soft;
+  color: #6e2416;
+  font: 650 0.78rem @sans;
+  cursor: pointer;
+}
+.auto-approve-pill:hover {
+  border-color: @vermilion;
+}
+.auto-approve-pill:focus-visible {
+  outline: 2px solid @vermilion;
+  outline-offset: 2px;
+}
 .duration-help {
   flex: 1 1 15rem;
   padding-top: 0.7rem;
@@ -1084,7 +1113,13 @@ button.request-summary.selected {
   background: @brass-soft;
   color: #5e3f0a;
 }
-.activity-row:is([data-event='revoked'], [data-event='failed'], [data-event='deleted']) .event-tag {
+.activity-row:is(
+    [data-event='revoked'],
+    [data-event='failed'],
+    [data-event='deleted'],
+    [data-event^='auto-approve']
+  )
+  .event-tag {
   background: @vermilion-soft;
   color: #6e2416;
 }

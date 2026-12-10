@@ -9,6 +9,7 @@ import {
   Injector,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { disabled, form, FormField, maxLength, required } from '@angular/forms/signals';
@@ -40,6 +41,7 @@ import { ApprovalInbox } from './approval-inbox';
 import {
   APPROVAL_DURATIONS,
   ApprovalDurationOptions,
+  durationLabel,
   type ApprovalPreference,
   storeApprovalPreference,
   storedApprovalPreference,
@@ -115,10 +117,25 @@ export class App {
     maxLength(path.confirmation, 1024);
   });
   protected readonly approvalModel = signal<ApprovalPreference>(storedApprovalPreference());
-  protected readonly approvalForm = form(this.approvalModel);
+  // Locked while an update runs, so a quick second edit cannot be dropped by a busy act().
+  protected readonly approvalForm = form(this.approvalModel, (path) => {
+    disabled(path, () => this.busy());
+  });
   protected readonly approvalDuration = computed(() => this.approvalModel().duration);
   /** Full access pre-ticks saved-permission consent; a caution is shown beside each box. */
   protected readonly fullAccess = computed(() => this.approvalDuration() === 'until-revoked');
+  protected readonly autoApprove = computed(() => this.snapshot()?.autoApprove ?? null);
+  /** Mirrors the vault; Taiga checkboxes need a form control to be interactive. */
+  protected readonly autoApproveModel = linkedSignal(() => ({ enabled: !!this.autoApprove() }));
+  protected readonly autoApproveForm = form(this.autoApproveModel, (path) => {
+    disabled(path, () => this.busy());
+  });
+  protected readonly autoApproveLabel = computed(() => {
+    const setting = this.autoApprove();
+    return setting
+      ? `${durationLabel(setting.duration)}, ${setting.remember ? 'kept after lock and restart' : 'off after lock'}`
+      : '';
+  });
   private readonly databaseReviews = computed(
     () =>
       [...(this.snapshot()?.databases ?? []), ...(this.snapshot()?.operations ?? [])].map(
@@ -150,6 +167,8 @@ export class App {
     { id: 'connect', label: 'Connect an agent', number: '06' },
   ];
   private refreshId = 0;
+  /** Last model value that did not come from an edit in this window. */
+  private notEdited = this.approvalModel();
   private readonly approvalInbox = viewChild(ApprovalInbox);
 
   constructor() {
@@ -187,6 +206,29 @@ export class App {
     }, 2000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     effect(() => storeApprovalPreference(this.approvalModel()));
+    // The vault's active setting wins over a stale local choice (other window, unlock), so a
+    // later edit here starts from what is really in force.
+    effect(() => {
+      const current = this.autoApprove();
+      if (!current) return;
+      const model = untracked(this.approvalModel);
+      if (model !== this.notEdited) return; // A local edit is about to be pushed; let it.
+      if (current.duration !== model.duration || current.remember !== model.remember) {
+        this.notEdited = { duration: current.duration, remember: current.remember };
+        this.approvalModel.set(this.notEdited);
+      }
+    });
+    // While auto-approve is on, this window's duration and Remember edits apply to it too.
+    effect(() => {
+      const model = this.approvalModel();
+      if (model === this.notEdited) return;
+      this.notEdited = model;
+      const current = untracked(this.autoApprove);
+      if (current && (current.duration !== model.duration || current.remember !== model.remember))
+        untracked(
+          () => void this.act(() => this.api!.setAutoApprove(model), 'Auto-approve updated.'),
+        );
+    });
   }
   /** The other window changed the shared preference; follow it here too. */
   protected syncDuration(): void {
@@ -194,8 +236,18 @@ export class App {
     const current = this.approvalModel();
     // Turning remembering off elsewhere does not reset this window's current choice.
     const next = stored.remember ? stored : { ...current, remember: false };
-    if (next.duration !== current.duration || next.remember !== current.remember)
+    if (next.duration !== current.duration || next.remember !== current.remember) {
+      this.notEdited = next; // The editing window already applied it to auto-approve.
       this.approvalModel.set(next);
+    }
+  }
+  protected async setAutoApprove(enabled: boolean): Promise<void> {
+    await this.act(
+      () => this.api!.setAutoApprove(enabled ? this.approvalModel() : null),
+      enabled ? 'Auto-approve is on.' : 'Auto-approve is off.',
+    );
+    // A refused change must not leave the box showing a state the vault does not have.
+    this.autoApproveModel.set({ enabled: !!this.autoApprove() });
   }
   protected skipToContent(event: Event): void {
     // A hash link would navigate away from the custom-protocol document.

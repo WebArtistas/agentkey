@@ -87,6 +87,9 @@ export const proposalApprovalSchema = z.strictObject({
   dataSharingAccepted: z.boolean(),
   scope: httpScopeSchema.optional(),
 });
+export const autoApproveSchema = z
+  .strictObject({ duration: durationSchema, remember: z.boolean() })
+  .nullable();
 export const grantSchema = z.strictObject({
   operation: nameSchema,
   expiresAt: z.number().int().positive().nullable(),
@@ -109,6 +112,9 @@ const auditSchema = z.strictObject({
     'finished',
     'failed',
     'deleted',
+    'auto-approved',
+    'auto-approve-on',
+    'auto-approve-off',
   ]),
   name: nameSchema,
   status: z.number().int().min(100).max(599).optional(),
@@ -121,6 +127,8 @@ export const dataSchema = z
     snapshots: z.array(snapshotRecordSchema).max(64).default([]),
     grants: z.array(grantSchema).max(320),
     audit: z.array(auditSchema).max(200),
+    // Present only while "Auto-approve every request" is on with Remember; encrypted with the vault.
+    autoApprove: durationSchema.optional(),
   })
   .refine((data) => {
     const names = [...data.operations, ...data.databases].map((entry) => entry.name);

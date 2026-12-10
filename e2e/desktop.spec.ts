@@ -178,6 +178,56 @@ test('desktop creates all item types, approves an agent, revokes and locks', asy
     expect(await callBroker(directory, { action: 'run', operation: 'test-health' })).toMatchObject({
       ok: false,
     });
+    // The unsafe setting approves agent requests without a click, and audits each one.
+    // Toggle it as the first action on a freshly opened page: no earlier click may enable it.
+    await page.getByRole('button', { name: '05 Activity' }).click();
+    await page.getByRole('button', { name: '04 Approvals' }).click();
+    const autoApprove = page.getByRole('checkbox', { name: 'Auto-approve every request (unsafe)' });
+    await expect(autoApprove).not.toBeChecked();
+    await autoApprove.check();
+    await expect(page.getByRole('note').filter({ hasText: 'Auto-approve is on' })).toContainText(
+      'Full access until revoked (risky), kept after lock and restart',
+    );
+    expect(
+      await callBroker(directory, { action: 'request-access', operation: 'test-health' }),
+    ).toEqual({ ok: true, value: { state: 'approved', operation: 'test-health' } });
+    await page.screenshot({ path: test.info().outputPath('auto-approve.png') });
+    // Remembered: it resumes after unlock, is visible outside Approvals, and can be turned off.
+    await page.getByRole('button', { name: 'Lock vault', exact: true }).click();
+    await page
+      .getByLabel('Master passphrase', { exact: true })
+      .fill('local-test-master-passphrase');
+    await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+    const status = page.getByRole('button', { name: 'Auto-approve on', exact: true });
+    await expect(status).toBeVisible();
+    const size = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    await page.setViewportSize({ width: 680, height: 700 }); // The full window's minimum width.
+    await expect(status).toBeVisible();
+    await page.setViewportSize(size);
+    await status.click();
+    await expect(autoApprove).toBeChecked();
+    // Remember changes apply to the active setting, so the controls match what will resume.
+    const rememberBox = page.getByRole('checkbox', { name: 'Remember after lock and restart' });
+    await rememberBox.uncheck();
+    await expect(page.getByRole('note').filter({ hasText: 'Auto-approve is on' })).toContainText(
+      'off after lock',
+    );
+    await rememberBox.check();
+    await page.screenshot({
+      path: test.info().outputPath('auto-approve-unlocked.png'),
+      fullPage: true,
+    });
+    await autoApprove.uncheck();
+    await expect(page.getByText('Auto-approve is on')).toHaveCount(0);
+    await expect(status).toHaveCount(0);
+    await page.getByRole('button', { name: 'Active access 1', exact: true }).click();
+    await page.getByRole('button', { name: 'Revoke access', exact: true }).click();
+    expect(
+      await callBroker(directory, { action: 'request-access', operation: 'test-health' }),
+    ).toEqual({ ok: true, value: { state: 'awaiting-approval', operation: 'test-health' } });
     await page.getByRole('button', { name: '06 Connect an agent' }).click();
     await expect(page.locator('pre').filter({ hasText: 'mcpServers' })).toContainText('mcpServers');
     await page.setViewportSize({ width: 720, height: 700 });

@@ -80,6 +80,11 @@
       [attr.tuiTheme]="snapshot()?.unlocked ? null : 'dark'"
     >
       <header class="topbar">
+        @if (autoApprove()) {
+          <button type="button" class="auto-approve-pill" (click)="openApprovals()">
+            Auto-approve on
+          </button>
+        }
         <div class="toolbar-actions">
           <button
             tuiButton
@@ -156,7 +161,7 @@
               </li>
               <li>
                 <span aria-hidden="true">03</span><strong>Approve</strong>You review it here.
-                Nothing runs until you approve.
+                Nothing runs until you approve, unless you turn on auto-approve.
               </li>
             </ol>
           </div>
@@ -430,7 +435,7 @@
                 <h2>No API operations yet.</h2>
                 <p>
                   Add a vault item, then tell your agent: “Propose an AgentKey HTTPS request using
-                  this item.” Nothing runs until you approve.
+                  this item.” Nothing runs until you approve, unless auto-approve is on.
                 </p>
               </div>
             }
@@ -575,7 +580,28 @@
                     <input tuiCheckbox type="checkbox" [formField]="approvalForm.remember" />
                     Remember after lock and restart
                   </label>
-                  @if (fullAccess()) {
+                  <label class="sharing-consent remember-duration auto-approve">
+                    <input
+                      tuiCheckbox
+                      type="checkbox"
+                      [formField]="autoApproveForm.enabled"
+                      (change)="setAutoApprove($any($event.target).checked)"
+                    />
+                    Auto-approve every request (unsafe)
+                  </label>
+                  @if (!autoApprove()) {
+                    <p class="hint auto-approve-hint">
+                      Ticking it approves waiting and future requests, including commands that use
+                      saved secrets, without asking.
+                    </p>
+                  }
+                  @if (autoApprove()) {
+                    <p class="notice full-access-caution" role="note">
+                      <strong>Auto-approve is on</strong> ({{ autoApproveLabel() }}). Requests, new
+                      API operations and commands are approved without asking. Any local agent can
+                      use any saved secret or send it anywhere.
+                    </p>
+                  } @else if (fullAccess()) {
                     <app-full-access-caution brief />
                   }
                 </div>
@@ -592,6 +618,13 @@
                     windows share it across locks and restarts. With it off, it resets to one
                     attempt when the vault locks or AgentKey restarts. Commands always require a
                     fresh one-attempt approval; this selector does not apply to them.
+                  </p>
+                  <p class="hint">
+                    Auto-approve grants every waiting and new request with this duration, and each
+                    command proposal one attempt, without a click. Changing the duration or Remember
+                    while it is on applies to it too. With Remember on, it stays on across locks and
+                    restarts; otherwise it turns off when the vault locks. Every automatic approval
+                    is listed under Activity.
                   </p>
                 </details>
               </div>
@@ -853,6 +886,9 @@
     @if (compact) {
       <footer class="panel-footer" tuiTheme="dark">
         <span class="status-dot" [class.unlocked]="snapshot()?.unlocked"></span>
+        @if (autoApprove()) {
+          <strong class="auto-approve-status">Auto-approve on ·</strong>
+        }
         {{
           snapshot()?.unlocked
             ? 'Unlocked · Closing this panel does not lock the vault.'

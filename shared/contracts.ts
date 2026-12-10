@@ -159,9 +159,18 @@ export interface AuditEntry {
     | 'attempted'
     | 'finished'
     | 'failed'
-    | 'deleted';
+    | 'deleted'
+    | 'auto-approved'
+    | 'auto-approve-on'
+    | 'auto-approve-off';
   name: string;
   status?: number;
+}
+/** Unsafe desktop setting: approve every agent request without a click. */
+export interface AutoApproveSetting {
+  duration: ApprovalDuration;
+  /** Kept in the encrypted vault across lock and restart; otherwise cleared on lock. */
+  remember: boolean;
 }
 export interface VaultSnapshot {
   initialized: boolean;
@@ -174,6 +183,7 @@ export interface VaultSnapshot {
   grants: GrantSummary[];
   pending: PendingSummary[];
   audit: AuditEntry[];
+  autoApprove: AutoApproveSetting | null;
 }
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 export interface DesktopApi {
@@ -204,6 +214,7 @@ export interface DesktopApi {
   ): Promise<Result<void>>;
   showWindow(view: 'full' | 'compact'): Promise<Result<void>>;
   hidePanel(): Promise<Result<void>>;
+  setAutoApprove(setting: AutoApproveSetting | null): Promise<Result<void>>;
   revoke(operation: string): Promise<Result<void>>;
   connection(): Promise<
     Result<{
