@@ -26,6 +26,7 @@ const api: DesktopApi = {
     ipcRenderer.invoke('vault:approve', { operation, duration, revision, dataSharingAccepted }),
   showWindow: (view) => ipcRenderer.invoke('window:show', view),
   hidePanel: () => ipcRenderer.invoke('window:hide-panel'),
+  setAutoApprove: (setting) => ipcRenderer.invoke('vault:set-auto-approve', setting),
   revoke: (operation) => ipcRenderer.invoke('vault:revoke', operation),
   connection: () => ipcRenderer.invoke('vault:connection'),
 };

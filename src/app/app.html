@@ -575,7 +575,24 @@
                     <input tuiCheckbox type="checkbox" [formField]="approvalForm.remember" />
                     Remember after lock and restart
                   </label>
-                  @if (fullAccess()) {
+                  <label class="sharing-consent remember-duration">
+                    <input
+                      tuiCheckbox
+                      type="checkbox"
+                      [checked]="!!autoApprove()"
+                      [disabled]="busy()"
+                      (change)="setAutoApprove($any($event.target))"
+                    />
+                    Auto-approve every request (unsafe)
+                  </label>
+                  @if (autoApprove()) {
+                    <p class="notice full-access-caution" role="note">
+                      <strong>Auto-approve is on</strong> ({{ autoApproveLabel() }}). Agent
+                      requests, new API operations and commands are approved without asking, with
+                      data-sharing consent. Any local agent can use any saved secret or send it
+                      anywhere.
+                    </p>
+                  } @else if (fullAccess()) {
                     <app-full-access-caution brief />
                   }
                 </div>
@@ -592,6 +609,14 @@
                     windows share it across locks and restarts. With it off, it resets to one
                     attempt when the vault locks or AgentKey restarts. Commands always require a
                     fresh one-attempt approval; this selector does not apply to them.
+                  </p>
+                  <p class="hint">
+                    Auto-approve grants every waiting and new request with this duration, and each
+                    command proposal one attempt, without a click. It keeps the duration and
+                    Remember choice from when you turned it on; turn it off and on again to change
+                    them. With Remember on, it stays on across locks and restarts; otherwise it
+                    turns off when the vault locks. Every automatic approval is listed under
+                    Activity.
                   </p>
                 </details>
               </div>

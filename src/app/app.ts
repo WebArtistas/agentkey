@@ -40,6 +40,7 @@ import { ApprovalInbox } from './approval-inbox';
 import {
   APPROVAL_DURATIONS,
   ApprovalDurationOptions,
+  durationLabel,
   type ApprovalPreference,
   storeApprovalPreference,
   storedApprovalPreference,
@@ -119,6 +120,13 @@ export class App {
   protected readonly approvalDuration = computed(() => this.approvalModel().duration);
   /** Full access pre-ticks saved-permission consent; a caution is shown beside each box. */
   protected readonly fullAccess = computed(() => this.approvalDuration() === 'until-revoked');
+  protected readonly autoApprove = computed(() => this.snapshot()?.autoApprove ?? null);
+  protected readonly autoApproveLabel = computed(() => {
+    const setting = this.autoApprove();
+    return setting
+      ? `${durationLabel(setting.duration)}, ${setting.remember ? 'kept after lock and restart' : 'off after lock'}`
+      : '';
+  });
   private readonly databaseReviews = computed(
     () =>
       [...(this.snapshot()?.databases ?? []), ...(this.snapshot()?.operations ?? [])].map(
@@ -196,6 +204,16 @@ export class App {
     const next = stored.remember ? stored : { ...current, remember: false };
     if (next.duration !== current.duration || next.remember !== current.remember)
       this.approvalModel.set(next);
+  }
+  protected async setAutoApprove(box: HTMLInputElement): Promise<void> {
+    const { duration, remember } = this.approvalModel();
+    const enabled = box.checked;
+    await this.act(
+      () => this.api!.setAutoApprove(enabled ? { duration, remember } : null),
+      enabled ? 'Auto-approve is on. Waiting requests were approved.' : 'Auto-approve is off.',
+    );
+    // A refused change must not leave the box showing a state the vault does not have.
+    box.checked = !!this.autoApprove();
   }
   protected skipToContent(event: Event): void {
     // A hash link would navigate away from the custom-protocol document.

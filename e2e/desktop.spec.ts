@@ -178,6 +178,24 @@ test('desktop creates all item types, approves an agent, revokes and locks', asy
     expect(await callBroker(directory, { action: 'run', operation: 'test-health' })).toMatchObject({
       ok: false,
     });
+    // The unsafe setting approves agent requests without a click, and audits each one.
+    const autoApprove = page.getByRole('checkbox', { name: 'Auto-approve every request (unsafe)' });
+    await expect(autoApprove).not.toBeChecked();
+    await autoApprove.check();
+    await expect(page.getByRole('note').filter({ hasText: 'Auto-approve is on' })).toContainText(
+      'Full access until revoked (risky), kept after lock and restart',
+    );
+    expect(
+      await callBroker(directory, { action: 'request-access', operation: 'test-health' }),
+    ).toEqual({ ok: true, value: { state: 'approved', operation: 'test-health' } });
+    await page.screenshot({ path: test.info().outputPath('auto-approve.png') });
+    await autoApprove.uncheck();
+    await expect(page.getByText('Auto-approve is on')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Active access 1', exact: true }).click();
+    await page.getByRole('button', { name: 'Revoke access', exact: true }).click();
+    expect(
+      await callBroker(directory, { action: 'request-access', operation: 'test-health' }),
+    ).toEqual({ ok: true, value: { state: 'awaiting-approval', operation: 'test-health' } });
     await page.getByRole('button', { name: '06 Connect an agent' }).click();
     await expect(page.locator('pre').filter({ hasText: 'mcpServers' })).toContainText('mcpServers');
     await page.setViewportSize({ width: 720, height: 700 });

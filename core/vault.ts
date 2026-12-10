@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type {
   AgentCommand,
+  ApprovalDuration,
+  AutoApproveSetting,
   CommandInput,
   CommandRequest,
   CommandResult,
@@ -19,6 +21,7 @@ import type {
 } from '../shared/contracts';
 import {
   agentCommandSchema,
+  autoApproveSchema,
   durationSchema,
   itemSchema,
   itemUpdateSchema,
@@ -56,6 +59,7 @@ export class Vault {
   #revisions = new Map<string, string>();
   #active = new Map<AbortController, string>();
   #waiters = new Map<(state: ApprovalWaitState) => void, string>();
+  #autoApprove: AutoApproveSetting | null = null;
   readonly storage: VaultStorage;
 
   constructor(
@@ -81,6 +85,8 @@ export class Vault {
   unlock(password: string): void {
     this.lock();
     this.#data = this.storage.unlock(password);
+    const remembered = this.#data.autoApprove;
+    this.#autoApprove = remembered ? { duration: remembered, remember: true } : null;
   }
   lock(): void {
     for (const finish of this.#waiters.keys()) finish('locked');
@@ -90,6 +96,7 @@ export class Vault {
     this.#proposals.clear();
     this.#commands.clear();
     this.#revisions.clear();
+    this.#autoApprove = null;
     this.#data = undefined;
     this.storage.lock();
   }
@@ -122,6 +129,7 @@ export class Vault {
         requestedAt,
       })),
       audit: structuredClone(data?.audit ?? []),
+      autoApprove: data ? structuredClone(this.#autoApprove) : null,
     };
   }
   async revealField(input: unknown): Promise<string> {
@@ -292,12 +300,15 @@ export class Vault {
       throw new SafeError('The saved API operation limit has been reached.');
     const proposals = this.proposals();
     const pending = proposals.find((entry) => entry.operation.name === operation.name);
-    if (pending) {
-      if (JSON.stringify(pending.operation) !== JSON.stringify(operation))
-        throw new SafeError(
-          'A different request with that name is awaiting review. Use a new name.',
-        );
-    } else {
+    if (pending && JSON.stringify(pending.operation) !== JSON.stringify(operation))
+      throw new SafeError('A different request with that name is awaiting review. Use a new name.');
+    if (this.#autoApprove) {
+      this.saveProposal(operation, this.#autoApprove.duration, true, 'auto-approved');
+      if (pending) this.#proposals.delete(pending.revision);
+      this.settleWaiters(operation.name, 'approved');
+      return { state: 'approved', operation: operation.name };
+    }
+    if (!pending) {
       if (proposals.length >= 32)
         throw new SafeError(
           'Too many proposals. Ask the user to review or dismiss pending requests.',
@@ -316,6 +327,16 @@ export class Vault {
       ...proposal.operation,
       ...(approval.scope ? { scope: approval.scope } : {}),
     };
+    this.saveProposal(operation, approval.duration, approval.dataSharingAccepted, 'approved');
+    this.#proposals.delete(approval.revision);
+    this.settleWaiters(operation.name, 'approved');
+  }
+  private saveProposal(
+    operation: OperationInput,
+    duration: ApprovalDuration,
+    dataSharingAccepted: boolean,
+    event: 'approved' | 'auto-approved',
+  ): void {
     const data = this.data();
     if ([...data.operations, ...data.databases].some((entry) => entry.name === operation.name))
       throw new SafeError(
@@ -326,7 +347,7 @@ export class Vault {
     const item = data.items.find((entry) => entry.name === operation.item);
     if (!item) throw new SafeError('The saved item is no longer available.');
     validateOperation(operation, item);
-    if (operation.responseFields?.length && !approval.dataSharingAccepted)
+    if (operation.responseFields?.length && !dataSharingAccepted)
       throw new SafeError(
         'Consent is required to share selected API data with agents and their providers.',
       );
@@ -335,14 +356,12 @@ export class Vault {
       (next) => {
         next.operations.push(operation);
         next.grants.push(
-          this.newGrant(operation.name, approval.duration, !!operation.responseFields?.length),
+          this.newGrant(operation.name, duration, !!operation.responseFields?.length),
         );
       },
-      'approved',
+      event,
       operation.name,
     );
-    this.#proposals.delete(approval.revision);
-    this.settleWaiters(operation.name, 'approved');
   }
   dismissProposal(input: unknown): void {
     this.data();
@@ -357,11 +376,7 @@ export class Vault {
     if (!operation) throw new SafeError('Unknown operation.');
     return structuredClone(operation);
   }
-  private newGrant(
-    operation: string,
-    duration: 'once' | 'hour' | 'day' | 'until-revoked',
-    sharing: boolean,
-  ) {
+  private newGrant(operation: string, duration: ApprovalDuration, sharing: boolean) {
     return {
       operation,
       expiresAt:
@@ -402,6 +417,10 @@ export class Vault {
     )
       throw new SafeError('Unknown operation or database connection.');
     if (this.hasGrant(operation)) return { state: 'approved', operation };
+    if (this.#autoApprove) {
+      this.grant(operation, this.#autoApprove.duration, 'auto-approved');
+      return { state: 'approved', operation };
+    }
     if (!this.#pending.has(operation)) this.#pending.set(operation, Date.now());
     return { state: 'awaiting-approval', operation };
   }
@@ -461,13 +480,19 @@ export class Vault {
       throw new SafeError('Unknown operation or database connection.');
     if (reviewedRevision !== undefined && reviewedRevision !== this.policyRevision(operation))
       throw new SafeError('Access settings changed. Review the updated policy before approving.');
-    const sharing =
-      this.data().databases.some((entry) => entry.name === operation) ||
-      !!this.data().operations.find((entry) => entry.name === operation)?.responseFields?.length;
-    if (sharing && dataSharingAccepted !== true)
+    if (this.sharesData(operation) && dataSharingAccepted !== true)
       throw new SafeError(
         'Explicit data-sharing consent is required before approving database or API data access.',
       );
+    this.grant(operation, duration, 'approved');
+  }
+  /** Callers check that the policy exists and, for human approval, the displayed consent. */
+  private grant(
+    operation: string,
+    duration: ApprovalDuration,
+    event: 'approved' | 'auto-approved',
+  ): void {
+    const sharing = this.sharesData(operation);
     this.mutate(
       (next) => {
         next.grants = [
@@ -475,12 +500,58 @@ export class Vault {
           this.newGrant(operation, duration, sharing),
         ];
       },
-      'approved',
+      event,
       operation,
     );
     this.#pending.delete(operation);
     this.#revisions.delete(operation);
     this.settleWaiters(operation, 'approved');
+  }
+  /**
+   * Unsafe by design: while set, every new agent request is approved without a human click.
+   * Turning it on also approves what is already waiting. Each approval is audited.
+   */
+  setAutoApprove(input: unknown): void {
+    const setting = parseInput(autoApproveSchema, input);
+    const data = this.data();
+    const remembered = setting?.remember ? setting.duration : undefined;
+    if (
+      JSON.stringify(this.#autoApprove) !== JSON.stringify(setting) ||
+      data.autoApprove !== remembered
+    )
+      this.mutate(
+        (next) => {
+          if (remembered) next.autoApprove = remembered;
+          else delete next.autoApprove;
+        },
+        setting ? 'auto-approve-on' : 'auto-approve-off',
+        (setting ?? this.#autoApprove)?.duration ?? 'once',
+      );
+    this.#autoApprove = setting;
+    if (setting) this.approveWaiting(setting.duration);
+  }
+  private approveWaiting(duration: ApprovalDuration): void {
+    const approvals = [
+      ...[...this.#pending.keys()].map(
+        (operation) => () => this.grant(operation, duration, 'auto-approved'),
+      ),
+      ...this.proposals().map((proposal) => () => {
+        this.saveProposal(proposal.operation, duration, true, 'auto-approved');
+        this.#proposals.delete(proposal.revision);
+        this.settleWaiters(proposal.operation.name, 'approved');
+      }),
+      ...this.commandRequests()
+        .filter((request) => request.state === 'pending')
+        .map((request) => () => this.approveCommandRequest(request, 'auto-approved')),
+    ];
+    for (const approve of approvals) {
+      try {
+        approve();
+      } catch (error) {
+        // A request that is no longer valid stays for manual review; a failed save locks.
+        if (!this.#data) throw error;
+      }
+    }
   }
   revoke(input: unknown): void {
     const operation = parseInput(nameSchema, input);
@@ -798,6 +869,8 @@ export class Vault {
         existing.state === 'running'
       )
         throw new SafeError('That name has a different or running command. Use a new name.');
+      if (this.#autoApprove && existing.state === 'pending')
+        this.approveCommandRequest(existing, 'auto-approved');
       return {
         operation: command.name,
         revision: existing.revision,
@@ -807,7 +880,18 @@ export class Vault {
     if (requests.length >= 32)
       throw new SafeError('Too many command requests. Review or dismiss pending requests first.');
     const revision = randomUUID();
-    this.#commands.set(revision, { command, revision, requestedAt: Date.now(), state: 'pending' });
+    const request: CommandRequest = {
+      command,
+      revision,
+      requestedAt: Date.now(),
+      state: 'pending',
+    };
+    if (this.#autoApprove) {
+      this.approveCommandRequest(request, 'auto-approved');
+      this.#commands.set(revision, request);
+      return { operation: command.name, revision, state: 'approved' };
+    }
+    this.#commands.set(revision, request);
     return { operation: command.name, revision, state: 'awaiting-approval' };
   }
   approveCommand(input: unknown): void {
@@ -816,8 +900,15 @@ export class Vault {
     const request = this.commandRequests().find((entry) => entry.revision === approval.revision);
     if (!request || request.state !== 'pending')
       throw new SafeError('Command request expired or changed. Review a fresh request.');
+    this.approveCommandRequest(request, 'approved');
+  }
+  /** Approves one attempt; command approvals are never reusable, even when automatic. */
+  private approveCommandRequest(
+    request: CommandRequest,
+    event: 'approved' | 'auto-approved',
+  ): void {
     this.commandSecrets(request.command);
-    this.mutate(() => {}, 'approved', request.command.name);
+    this.mutate(() => {}, event, request.command.name);
     request.state = 'approved';
     this.settleWaiters(request.command.name, 'approved');
   }
@@ -882,11 +973,16 @@ export class Vault {
     if (!this.#data) throw new SafeError('Unlock AgentKey in the desktop app first.');
     return this.#data;
   }
+  private sharesData(operation: string): boolean {
+    const data = this.data();
+    return (
+      data.databases.some((entry) => entry.name === operation) ||
+      !!data.operations.find((entry) => entry.name === operation)?.responseFields?.length
+    );
+  }
   private hasGrant(operation: string): boolean {
     const data = this.data();
-    const sharing =
-      data.databases.some((entry) => entry.name === operation) ||
-      !!data.operations.find((entry) => entry.name === operation)?.responseFields?.length;
+    const sharing = this.sharesData(operation);
     return data.grants.some(
       (grant) =>
         grant.operation === operation &&

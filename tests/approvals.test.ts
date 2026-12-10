@@ -277,3 +277,58 @@ test('desktop notifications are generic, throttled, navigate only and tolerate u
     }).notify(),
   );
 });
+
+test('auto-approve approves waiting and new requests with the chosen duration, and audits each', async (t) => {
+  const vault = fixture(t);
+  vault.saveOperation(operation);
+  assert.equal(vault.requestAccess('check').state, 'awaiting-approval');
+  vault.proposeOperation({ ...operation, name: 'proposed' });
+  const waiting = vault.waitForApproval({ operation: 'check' });
+  assert.throws(() => vault.setAutoApprove({ duration: 'forever', remember: false }), /Invalid/);
+  vault.setAutoApprove({ duration: 'hour', remember: false });
+  assert.equal((await waiting).state, 'approved');
+  const snapshot = vault.snapshot();
+  assert.deepEqual(snapshot.autoApprove, { duration: 'hour', remember: false });
+  assert.deepEqual(snapshot.pending, []);
+  assert.deepEqual(snapshot.proposals, []);
+  assert.deepEqual(snapshot.grants.map((grant) => grant.operation).sort(), ['check', 'proposed']);
+  assert.ok(snapshot.grants.every((grant) => grant.expiresAt !== null && !grant.remainingUses));
+  assert.deepEqual(
+    snapshot.audit.slice(0, 3).map(({ event, name }) => [event, name]),
+    [
+      ['auto-approved', 'proposed'],
+      ['auto-approved', 'check'],
+      ['auto-approve-on', 'hour'],
+    ],
+  );
+  vault.revoke('check');
+  assert.equal(vault.requestAccess('check').state, 'approved');
+  assert.equal(vault.proposeOperation({ ...operation, name: 'fresh' }).state, 'approved');
+  assert.ok(vault.snapshot().operations.some((entry) => entry.name === 'fresh'));
+  vault.setAutoApprove(null);
+  assert.equal(vault.snapshot().audit[0]?.event, 'auto-approve-off');
+  vault.revoke('check');
+  assert.equal(vault.requestAccess('check').state, 'awaiting-approval');
+  assert.equal(vault.proposeOperation({ ...operation, name: 'manual' }).state, 'awaiting-approval');
+});
+
+test('auto-approve survives lock only when remembered, inside the encrypted vault', (t) => {
+  const vault = fixture(t);
+  vault.saveOperation(operation);
+  vault.setAutoApprove({ duration: 'until-revoked', remember: true });
+  vault.lock();
+  assert.equal(vault.snapshot().autoApprove, null);
+  vault.unlock('synthetic-notification-passphrase');
+  assert.deepEqual(vault.snapshot().autoApprove, { duration: 'until-revoked', remember: true });
+  assert.equal(vault.requestAccess('check').state, 'approved');
+  assert.equal(vault.snapshot().grants[0]?.expiresAt, null);
+  const audited = vault.snapshot().audit.length;
+  vault.setAutoApprove({ duration: 'until-revoked', remember: true });
+  assert.equal(vault.snapshot().audit.length, audited, 'unchanged settings are not re-audited');
+  vault.setAutoApprove({ duration: 'once', remember: false });
+  vault.lock();
+  vault.unlock('synthetic-notification-passphrase');
+  assert.equal(vault.snapshot().autoApprove, null);
+  vault.revoke('check');
+  assert.equal(vault.requestAccess('check').state, 'awaiting-approval');
+});

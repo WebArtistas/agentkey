@@ -206,6 +206,7 @@ function handle(channel: string, action: (input: unknown) => unknown): void {
           'vault:dismiss-proposal',
           'vault:approve-command',
           'vault:dismiss-command',
+          'vault:set-auto-approve',
           'vault:revoke',
         ].includes(channel)
       ) {
@@ -329,6 +330,7 @@ async function desktop(): Promise<void> {
     );
     owner.approve(parsed.operation, parsed.duration, parsed.revision, parsed.dataSharingAccepted);
   });
+  handle('vault:set-auto-approve', (input) => owner.setAutoApprove(input));
   handle('vault:revoke', (input) => owner.revoke(input));
   handle('window:show', async (input) => {
     const view = parseInput(z.enum(['full', 'compact']), input);

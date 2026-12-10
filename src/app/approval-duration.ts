@@ -10,6 +10,10 @@ const labels: Record<ApprovalDuration, string> = {
   'until-revoked': 'Full access until revoked (risky)',
 };
 
+export function durationLabel(duration: ApprovalDuration): string {
+  return labels[duration];
+}
+
 // Shared by the full window and quick access (same origin) and kept across lock reloads.
 const DURATION_KEY = 'agentkey.approval-duration';
 const REMEMBER_KEY = 'agentkey.approval-duration.remember';

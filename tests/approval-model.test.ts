@@ -40,6 +40,7 @@ function snapshot(): VaultSnapshot {
     grants: [],
     pending: [],
     audit: [],
+    autoApprove: null,
   };
 }
 
