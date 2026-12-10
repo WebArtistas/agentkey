@@ -209,6 +209,7 @@ export class App {
       const current = this.autoApprove();
       if (!current) return;
       const model = untracked(this.approvalModel);
+      if (model !== this.notEdited) return; // A local edit is about to be pushed; let it.
       if (current.duration !== model.duration || current.remember !== model.remember) {
         this.notEdited = { duration: current.duration, remember: current.remember };
         this.approvalModel.set(this.notEdited);
