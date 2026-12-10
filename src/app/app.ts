@@ -117,7 +117,10 @@ export class App {
     maxLength(path.confirmation, 1024);
   });
   protected readonly approvalModel = signal<ApprovalPreference>(storedApprovalPreference());
-  protected readonly approvalForm = form(this.approvalModel);
+  // Locked while an update runs, so a quick second edit cannot be dropped by a busy act().
+  protected readonly approvalForm = form(this.approvalModel, (path) => {
+    disabled(path, () => this.busy());
+  });
   protected readonly approvalDuration = computed(() => this.approvalModel().duration);
   /** Full access pre-ticks saved-permission consent; a caution is shown beside each box. */
   protected readonly fullAccess = computed(() => this.approvalDuration() === 'until-revoked');
