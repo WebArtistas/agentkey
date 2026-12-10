@@ -864,14 +864,25 @@ app-approval-inbox {
   font-size: 0.76rem;
 }
 .auto-approve-status {
-  display: block;
-  margin-top: 0.35rem;
   color: #f2a08c;
   font-weight: 650;
 }
-.panel-footer .auto-approve-status {
-  display: inline;
-  margin: 0;
+.auto-approve-pill {
+  margin-right: auto;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid fade(@vermilion, 35%);
+  border-radius: 999px;
+  background: @vermilion-soft;
+  color: #6e2416;
+  font: 650 0.78rem @sans;
+  cursor: pointer;
+}
+.auto-approve-pill:hover {
+  border-color: @vermilion;
+}
+.auto-approve-pill:focus-visible {
+  outline: 2px solid @vermilion;
+  outline-offset: 2px;
 }
 .duration-help {
   flex: 1 1 15rem;

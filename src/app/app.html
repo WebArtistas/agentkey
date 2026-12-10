@@ -70,9 +70,6 @@
       <div class="sidebar-bottom">
         <span class="status-dot" [class.unlocked]="snapshot()?.unlocked"></span
         >{{ snapshot()?.unlocked ? 'Vault unlocked' : 'Vault locked' }}
-        @if (autoApprove()) {
-          <strong class="auto-approve-status">Auto-approve on</strong>
-        }
         <p>Local-only · No cloud account<br />Open source · Apache-2.0</p>
       </div>
     </aside>
@@ -83,6 +80,11 @@
       [attr.tuiTheme]="snapshot()?.unlocked ? null : 'dark'"
     >
       <header class="topbar">
+        @if (autoApprove()) {
+          <button type="button" class="auto-approve-pill" (click)="openApprovals()">
+            Auto-approve on
+          </button>
+        }
         <div class="toolbar-actions">
           <button
             tuiButton
@@ -433,7 +435,7 @@
                 <h2>No API operations yet.</h2>
                 <p>
                   Add a vault item, then tell your agent: “Propose an AgentKey HTTPS request using
-                  this item.” Nothing runs until you approve.
+                  this item.” Nothing runs until you approve, unless auto-approve is on.
                 </p>
               </div>
             }

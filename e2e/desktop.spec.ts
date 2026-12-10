@@ -198,8 +198,16 @@ test('desktop creates all item types, approves an agent, revokes and locks', asy
       .getByLabel('Master passphrase', { exact: true })
       .fill('local-test-master-passphrase');
     await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
-    await expect(page.getByText('Auto-approve on', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: '04 Approvals' }).click();
+    const status = page.getByRole('button', { name: 'Auto-approve on', exact: true });
+    await expect(status).toBeVisible();
+    const size = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    await page.setViewportSize({ width: 680, height: 700 }); // The full window's minimum width.
+    await expect(status).toBeVisible();
+    await page.setViewportSize(size);
+    await status.click();
     await expect(autoApprove).toBeChecked();
     // Remember changes apply to the active setting, so the controls match what will resume.
     const rememberBox = page.getByRole('checkbox', { name: 'Remember after lock and restart' });
@@ -214,7 +222,7 @@ test('desktop creates all item types, approves an agent, revokes and locks', asy
     });
     await autoApprove.uncheck();
     await expect(page.getByText('Auto-approve is on')).toHaveCount(0);
-    await expect(page.getByText('Auto-approve on', { exact: true })).toHaveCount(0);
+    await expect(status).toHaveCount(0);
     await page.getByRole('button', { name: 'Active access 1', exact: true }).click();
     await page.getByRole('button', { name: 'Revoke access', exact: true }).click();
     expect(

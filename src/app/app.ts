@@ -164,6 +164,8 @@ export class App {
     { id: 'connect', label: 'Connect an agent', number: '06' },
   ];
   private refreshId = 0;
+  /** Last model value that did not come from an edit in this window. */
+  private notEdited = this.approvalModel();
   private readonly approvalInbox = viewChild(ApprovalInbox);
 
   constructor() {
@@ -201,12 +203,22 @@ export class App {
     }, 2000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     effect(() => storeApprovalPreference(this.approvalModel()));
-    // While auto-approve is on, duration and Remember changes apply to it too.
-    let previous = this.approvalModel();
+    // The vault's active setting wins over a stale local choice (other window, unlock), so a
+    // later edit here starts from what is really in force.
+    effect(() => {
+      const current = this.autoApprove();
+      if (!current) return;
+      const model = untracked(this.approvalModel);
+      if (current.duration !== model.duration || current.remember !== model.remember) {
+        this.notEdited = { duration: current.duration, remember: current.remember };
+        this.approvalModel.set(this.notEdited);
+      }
+    });
+    // While auto-approve is on, this window's duration and Remember edits apply to it too.
     effect(() => {
       const model = this.approvalModel();
-      if (model === previous) return;
-      previous = model;
+      if (model === this.notEdited) return;
+      this.notEdited = model;
       const current = untracked(this.autoApprove);
       if (current && (current.duration !== model.duration || current.remember !== model.remember))
         untracked(
@@ -220,8 +232,10 @@ export class App {
     const current = this.approvalModel();
     // Turning remembering off elsewhere does not reset this window's current choice.
     const next = stored.remember ? stored : { ...current, remember: false };
-    if (next.duration !== current.duration || next.remember !== current.remember)
+    if (next.duration !== current.duration || next.remember !== current.remember) {
+      this.notEdited = next; // The editing window already applied it to auto-approve.
       this.approvalModel.set(next);
+    }
   }
   protected async setAutoApprove(enabled: boolean): Promise<void> {
     await this.act(
