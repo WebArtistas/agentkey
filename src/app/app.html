@@ -70,6 +70,9 @@
       <div class="sidebar-bottom">
         <span class="status-dot" [class.unlocked]="snapshot()?.unlocked"></span
         >{{ snapshot()?.unlocked ? 'Vault unlocked' : 'Vault locked' }}
+        @if (autoApprove()) {
+          <strong class="auto-approve-status">Auto-approve on</strong>
+        }
         <p>Local-only · No cloud account<br />Open source · Apache-2.0</p>
       </div>
     </aside>
@@ -156,7 +159,7 @@
               </li>
               <li>
                 <span aria-hidden="true">03</span><strong>Approve</strong>You review it here.
-                Nothing runs until you approve.
+                Nothing runs until you approve, unless you turn on auto-approve.
               </li>
             </ol>
           </div>
@@ -575,22 +578,26 @@
                     <input tuiCheckbox type="checkbox" [formField]="approvalForm.remember" />
                     Remember after lock and restart
                   </label>
-                  <label class="sharing-consent remember-duration">
+                  <label class="sharing-consent remember-duration auto-approve">
                     <input
                       tuiCheckbox
                       type="checkbox"
-                      [checked]="!!autoApprove()"
-                      [disabled]="busy()"
-                      (change)="setAutoApprove($any($event.target))"
+                      [formField]="autoApproveForm.enabled"
+                      (change)="setAutoApprove($any($event.target).checked)"
                     />
                     Auto-approve every request (unsafe)
                   </label>
+                  @if (!autoApprove()) {
+                    <p class="hint auto-approve-hint">
+                      Ticking it approves waiting and future requests, including commands that use
+                      saved secrets, without asking.
+                    </p>
+                  }
                   @if (autoApprove()) {
                     <p class="notice full-access-caution" role="note">
-                      <strong>Auto-approve is on</strong> ({{ autoApproveLabel() }}). Agent
-                      requests, new API operations and commands are approved without asking, with
-                      data-sharing consent. Any local agent can use any saved secret or send it
-                      anywhere.
+                      <strong>Auto-approve is on</strong> ({{ autoApproveLabel() }}). Requests, new
+                      API operations and commands are approved without asking. Any local agent can
+                      use any saved secret or send it anywhere.
                     </p>
                   } @else if (fullAccess()) {
                     <app-full-access-caution brief />
@@ -612,11 +619,10 @@
                   </p>
                   <p class="hint">
                     Auto-approve grants every waiting and new request with this duration, and each
-                    command proposal one attempt, without a click. It keeps the duration and
-                    Remember choice from when you turned it on; turn it off and on again to change
-                    them. With Remember on, it stays on across locks and restarts; otherwise it
-                    turns off when the vault locks. Every automatic approval is listed under
-                    Activity.
+                    command proposal one attempt, without a click. Changing the duration or Remember
+                    while it is on applies to it too. With Remember on, it stays on across locks and
+                    restarts; otherwise it turns off when the vault locks. Every automatic approval
+                    is listed under Activity.
                   </p>
                 </details>
               </div>
@@ -878,6 +884,9 @@
     @if (compact) {
       <footer class="panel-footer" tuiTheme="dark">
         <span class="status-dot" [class.unlocked]="snapshot()?.unlocked"></span>
+        @if (autoApprove()) {
+          <strong class="auto-approve-status">Auto-approve on ·</strong>
+        }
         {{
           snapshot()?.unlocked
             ? 'Unlocked · Closing this panel does not lock the vault.'

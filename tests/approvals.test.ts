@@ -332,3 +332,13 @@ test('auto-approve survives lock only when remembered, inside the encrypted vaul
   vault.revoke('check');
   assert.equal(vault.requestAccess('check').state, 'awaiting-approval');
 });
+
+test('changing Remember while auto-approve is on decides whether it resumes after unlock', (t) => {
+  const vault = fixture(t);
+  vault.setAutoApprove({ duration: 'hour', remember: true });
+  vault.setAutoApprove({ duration: 'hour', remember: false });
+  assert.deepEqual(vault.snapshot().autoApprove, { duration: 'hour', remember: false });
+  vault.lock();
+  vault.unlock('synthetic-notification-passphrase');
+  assert.equal(vault.snapshot().autoApprove, null);
+});

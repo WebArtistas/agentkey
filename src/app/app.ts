@@ -9,6 +9,7 @@ import {
   Injector,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { disabled, form, FormField, maxLength, required } from '@angular/forms/signals';
@@ -121,6 +122,11 @@ export class App {
   /** Full access pre-ticks saved-permission consent; a caution is shown beside each box. */
   protected readonly fullAccess = computed(() => this.approvalDuration() === 'until-revoked');
   protected readonly autoApprove = computed(() => this.snapshot()?.autoApprove ?? null);
+  /** Mirrors the vault; Taiga checkboxes need a form control to be interactive. */
+  protected readonly autoApproveModel = linkedSignal(() => ({ enabled: !!this.autoApprove() }));
+  protected readonly autoApproveForm = form(this.autoApproveModel, (path) => {
+    disabled(path, () => this.busy());
+  });
   protected readonly autoApproveLabel = computed(() => {
     const setting = this.autoApprove();
     return setting
@@ -195,6 +201,18 @@ export class App {
     }, 2000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     effect(() => storeApprovalPreference(this.approvalModel()));
+    // While auto-approve is on, duration and Remember changes apply to it too.
+    let previous = this.approvalModel();
+    effect(() => {
+      const model = this.approvalModel();
+      if (model === previous) return;
+      previous = model;
+      const current = untracked(this.autoApprove);
+      if (current && (current.duration !== model.duration || current.remember !== model.remember))
+        untracked(
+          () => void this.act(() => this.api!.setAutoApprove(model), 'Auto-approve updated.'),
+        );
+    });
   }
   /** The other window changed the shared preference; follow it here too. */
   protected syncDuration(): void {
@@ -205,15 +223,13 @@ export class App {
     if (next.duration !== current.duration || next.remember !== current.remember)
       this.approvalModel.set(next);
   }
-  protected async setAutoApprove(box: HTMLInputElement): Promise<void> {
-    const { duration, remember } = this.approvalModel();
-    const enabled = box.checked;
+  protected async setAutoApprove(enabled: boolean): Promise<void> {
     await this.act(
-      () => this.api!.setAutoApprove(enabled ? { duration, remember } : null),
-      enabled ? 'Auto-approve is on. Waiting requests were approved.' : 'Auto-approve is off.',
+      () => this.api!.setAutoApprove(enabled ? this.approvalModel() : null),
+      enabled ? 'Auto-approve is on.' : 'Auto-approve is off.',
     );
     // A refused change must not leave the box showing a state the vault does not have.
-    box.checked = !!this.autoApprove();
+    this.autoApproveModel.set({ enabled: !!this.autoApprove() });
   }
   protected skipToContent(event: Event): void {
     // A hash link would navigate away from the custom-protocol document.
