@@ -42,6 +42,7 @@ interface EditorDraft {
         ><input tuiInput [formField]="fields.name" placeholder="work-api"
       /></tui-textfield>
       @for (field of fields.fields; track $index; let index = $index) {
+        @let username = draft().kind === 'login' && field.name().value() === 'username';
         <div class="field-row">
           @if (draft().kind === 'group') {
             <tui-textfield [tuiTextfieldCleaner]="false"
@@ -55,7 +56,7 @@ interface EditorDraft {
                 ? 'Secret value ' + (index + 1)
                 : draft().kind === 'secret'
                   ? 'Secret value'
-                  : index === 0
+                  : username
                     ? 'Username'
                     : 'Password'
             }}</label>
@@ -63,15 +64,11 @@ interface EditorDraft {
               tuiInput
               [formField]="field.value"
               [placeholder]="field.source().value() ? 'Leave blank to keep current' : ''"
-              [type]="
-                (draft().kind === 'login' && index === 0) || visibility.visible()
-                  ? 'text'
-                  : 'password'
-              "
+              [type]="username || visibility.visible() ? 'text' : 'password'"
               autocomplete="off"
               spellcheck="false"
             />
-            @if (draft().kind !== 'login' || index !== 0) {
+            @if (!username) {
               <button
                 tuiButton
                 appearance="flat"
@@ -96,7 +93,7 @@ interface EditorDraft {
               #visibility
               appearance="flat"
               size="s"
-              [style.display]="draft().kind === 'login' && index === 0 ? 'none' : null"
+              [style.display]="username ? 'none' : null"
               [fieldName]="
                 draft().kind === 'group'
                   ? 'secret value ' + field.name().value()

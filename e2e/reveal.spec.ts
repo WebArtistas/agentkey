@@ -61,7 +61,15 @@ test('show one saved field with a fresh passphrase; hide on cancellation, blur o
     await expect(passphrase).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    await page.getByLabel('Password', { exact: true }).fill('synthetic-replacement');
+    // This valid login stores the password first. Labels and actions must follow field names.
+    const username = page.getByLabel('Username', { exact: true });
+    const replacement = page.getByLabel('Password', { exact: true });
+    await expect(username).toHaveAttribute('type', 'text');
+    await expect(replacement).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Generate password', exact: true }).click();
+    await expect(username).toHaveValue('');
+    await expect(replacement).toHaveValue(/^.{24}$/);
+    await replacement.fill('synthetic-replacement');
     await show.click();
     await passphrase.fill(password);
     await passphrase.press('Enter');
@@ -69,6 +77,15 @@ test('show one saved field with a fresh passphrase; hide on cancellation, blur o
     await page.getByRole('button', { name: 'Save encrypted item' }).click();
     await expect(page.getByText('Item updated. Related approvals were revoked.')).toBeVisible();
     await expect(value).toHaveCount(0);
+
+    await show.click();
+    await passphrase.fill(password);
+    await passphrase.press('Enter');
+    await expect(page.getByText('synthetic-replacement', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Show sample username' }).click();
+    await passphrase.fill(password);
+    await passphrase.press('Enter');
+    await expect(page.getByText('synthetic-user', { exact: true })).toBeVisible();
 
     const opening = app.waitForEvent('window');
     await page.getByRole('button', { name: 'Quick access', exact: true }).click();
