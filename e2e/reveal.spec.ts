@@ -76,7 +76,7 @@ test('show one saved field with a fresh passphrase; hide on cancellation, blur o
     await panel.getByRole('button', { name: 'Vault', exact: true }).click();
     await panel.getByRole('button', { name: 'Show sample password' }).click();
     await expect(panel.getByLabel('Vault passphrase')).toBeVisible();
-    await panel.getByRole('button', { name: 'Close quick access' }).click();
+    await panel.getByRole('button', { name: 'Close quick access' }).click({ noWaitAfter: true });
     const panelWindow = await app.browserWindow(panel);
     await expect.poll(() => panelWindow.evaluate((view) => view.isVisible())).toBe(false);
   } finally {

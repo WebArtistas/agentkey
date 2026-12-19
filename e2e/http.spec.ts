@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { callMcp, connectDesktopMcp } from './mcp';
+import { showFullWindow } from './window-switch';
 
 for (const packaged of [false, true]) {
   test(`HTTPS proposal approval, consent and advanced permissions (${packaged ? 'packaged' : 'source'})`, async () => {
@@ -126,9 +127,16 @@ for (const packaged of [false, true]) {
       // Open the shared selector from the top; scrolling an open list can move it.
       await page.evaluate(() => scrollTo(0, 0));
       await page.getByLabel('New approval duration', { exact: true }).click();
-      await page
-        .getByRole('option', { name: 'Full access until revoked (risky)', exact: true })
-        .click();
+      const fullAccess = page.getByRole('option', {
+        name: 'Full access until revoked (risky)',
+        exact: true,
+      });
+      // Taiga disables pointer events while the dropdown slides into place.
+      await expect(page.locator('tui-dropdown').filter({ has: fullAccess })).toHaveCSS(
+        'pointer-events',
+        'auto',
+      );
+      await fullAccess.click();
       await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
         '1 hour, then auto-revoke',
       );
@@ -232,7 +240,7 @@ for (const packaged of [false, true]) {
       await compactCard.getByRole('checkbox', { name: /I trust this destination/ }).check();
       await compactCard.getByRole('button', { name: 'Approve request', exact: true }).click();
       await expect(compactCard).toHaveCount(0);
-      await panel.keyboard.press('Escape');
+      await showFullWindow(app, panel, page);
       await expect(card).toHaveCount(0);
       const policies = await page.evaluate(() => window.agentkey!.snapshot());
       expect(policies.ok).toBe(true);

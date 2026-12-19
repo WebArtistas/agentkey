@@ -27,7 +27,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm peers check
       - run: pnpm check
-      - run: pnpm package:dir
+      - run: pnpm exec electron-builder --dir --publish never
       - name: Electron smoke on Linux
         if: runner.os == 'Linux'
         run: xvfb-run -a pnpm test:e2e
