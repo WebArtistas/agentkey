@@ -127,6 +127,18 @@ for (const packaged of [false, true]) {
       // Open the shared selector from the top; scrolling an open list can move it.
       await page.evaluate(() => scrollTo(0, 0));
       await page.getByLabel('New approval duration', { exact: true }).click();
+      // Matching the card's explicit choice must not put it back on the shared default.
+      const hour = page.getByRole('option', { name: '1 hour, then auto-revoke', exact: true });
+      await expect(page.locator('tui-dropdown').filter({ has: hour })).toHaveCSS(
+        'pointer-events',
+        'auto',
+      );
+      await hour.click();
+      await expect(hour).toHaveCount(0);
+      await expect(page.getByLabel('New approval duration', { exact: true })).toHaveValue(
+        '1 hour, then auto-revoke',
+      );
+      await page.getByLabel('New approval duration', { exact: true }).click();
       const fullAccess = page.getByRole('option', {
         name: 'Full access until revoked (risky)',
         exact: true,
@@ -140,6 +152,7 @@ for (const packaged of [false, true]) {
       await expect(card.getByLabel('Allow this request', { exact: true })).toHaveValue(
         '1 hour, then auto-revoke',
       );
+      await expect(consent).not.toBeChecked();
       await card.getByText('Advanced: reusable API permissions', { exact: true }).click();
       await card
         .getByRole('checkbox', { name: 'Let agents change requests within explicit rules' })

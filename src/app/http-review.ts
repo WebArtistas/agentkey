@@ -1,4 +1,4 @@
-import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, effect, input, linkedSignal, output, untracked } from '@angular/core';
 import { disabled, form, FormField } from '@angular/forms/signals';
 import { TuiButton, TuiCheckbox, TuiInput } from '@taiga-ui/core';
 import { TuiDataListWrapper, TuiSelect, TuiTextarea } from '@taiga-ui/kit';
@@ -166,38 +166,20 @@ export class HttpReview {
   );
   protected readonly methods: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   protected readonly durations = APPROVAL_DURATIONS;
-  protected readonly draft = linkedSignal<
-    { review: HttpProposal; path: string; defaultDuration: ApprovalDuration },
-    ReviewDraft
-  >({
-    source: () => ({
-      review: this.review(),
-      path: this.destination().pathname,
-      defaultDuration: this.defaultDuration(),
-    }),
-    computation: (source, previous) => {
-      // Follow the shared default until this card's own duration is changed.
-      if (previous?.source.review === source.review) {
-        const draft = previous.value;
-        return draft.duration === previous.source.defaultDuration &&
-          draft.duration !== source.defaultDuration
-          ? { ...draft, duration: source.defaultDuration }
-          : draft;
-      }
-      const method = source.review.operation.method;
-      return {
-        duration: source.defaultDuration,
-        reusable: false,
-        paths: source.path,
-        methods: {
-          GET: method === 'GET',
-          POST: method === 'POST',
-          PUT: method === 'PUT',
-          PATCH: method === 'PATCH',
-          DELETE: method === 'DELETE',
-        },
-      };
-    },
+  protected readonly draft = linkedSignal<ReviewDraft>(() => {
+    const method = this.review().operation.method;
+    return {
+      duration: untracked(this.defaultDuration),
+      reusable: false,
+      paths: this.destination().pathname,
+      methods: {
+        GET: method === 'GET',
+        POST: method === 'POST',
+        PUT: method === 'PUT',
+        PATCH: method === 'PATCH',
+        DELETE: method === 'DELETE',
+      },
+    };
   });
   protected readonly fields = form(this.draft, (path) => disabled(path, () => this.busy()));
   // Any draft change needs fresh consent; full access pre-ticks it (with a caution shown).
@@ -205,6 +187,14 @@ export class HttpReview {
     accepted: this.draft().duration === 'until-revoked',
   }));
   protected readonly consentForm = form(this.consent, (path) => disabled(path, () => this.busy()));
+  constructor() {
+    // Each proposal revision has its own form. A matching default never clears a user edit.
+    effect(() => {
+      const duration = this.defaultDuration();
+      const field = this.fields.duration();
+      if (!field.dirty() && field.value() !== duration) field.value.set(duration);
+    });
+  }
   protected submit(): void {
     if (!this.consent().accepted || this.busy()) return;
     const draft = this.draft();
