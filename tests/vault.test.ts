@@ -148,6 +148,32 @@ test('operation changes invalidate grants and item deletion cascades', async (t)
   assert.equal(vault.snapshot().grants.length, 0);
 });
 
+test('stale edits cannot overwrite a rotation or disturb later approvals', async (t) => {
+  const vault = fixture(t);
+  const draft = {
+    name: item.name,
+    newName: item.name,
+    fields: [{ name: 'value', value: 'synthetic-rotation', source: 'value' }],
+  };
+  assert.throws(() => vault.updateItem(draft), /Invalid input/);
+  const revision = vault.snapshot().items[0]!.revision;
+  vault.updateItem({ ...draft, revision });
+  vault.approve(operation.name, 'hour');
+  const current = vault.snapshot();
+  assert.throws(() => vault.updateItem({ ...draft, revision, newName: 'stale' }), /Reopen/);
+  assert.deepEqual(vault.snapshot(), current);
+  assert.deepEqual(await vault.dispatch({ action: 'list-items' }), [
+    { name: item.name, kind: item.kind, fields: ['value'] },
+  ]);
+  const second = current.items[0]!.revision;
+  vault.saveItem(item);
+  assert.throws(() => vault.updateItem({ ...draft, revision: second }), /Reopen/);
+  const third = vault.snapshot().items[0]!.revision;
+  vault.lock();
+  vault.unlock(password);
+  assert.throws(() => vault.updateItem({ ...draft, revision: third }), /Reopen/);
+});
+
 test('editing renames or replaces chosen values and keeps the rest', async (t) => {
   const seen: string[] = [];
   const vault = fixture(t, async (_operation, headers) => {
@@ -155,9 +181,12 @@ test('editing renames or replaces chosen values and keeps the rest', async (t) =
     return 202;
   });
   vault.approve(operation.name, 'hour');
+  const revision = (name: string) =>
+    vault.snapshot().items.find((entry) => entry.name === name)!.revision;
   // Rename only: the saved value is kept, references follow, approvals are revoked.
   vault.updateItem({
     name: item.name,
+    revision: revision(item.name),
     newName: 'renamed-key',
     fields: [{ name: 'value', value: '', source: 'value' }],
   });
@@ -175,6 +204,7 @@ test('editing renames or replaces chosen values and keeps the rest', async (t) =
   // Value only, without renaming.
   vault.updateItem({
     name: 'renamed-key',
+    revision: revision('renamed-key'),
     newName: 'renamed-key',
     fields: [{ name: 'value', value: 'rotated-only-value', source: 'value' }],
   });
@@ -192,6 +222,7 @@ test('editing renames or replaces chosen values and keeps the rest', async (t) =
   });
   vault.updateItem({
     name: 'site-login',
+    revision: revision('site-login'),
     newName: 'site-login',
     fields: [
       { name: 'username', value: '', source: 'username' },
@@ -206,6 +237,7 @@ test('editing renames or replaces chosen values and keeps the rest', async (t) =
     () =>
       vault.updateItem({
         name: 'site-login',
+        revision: revision('site-login'),
         newName: 'renamed-key',
         fields: [
           { name: 'username', value: '', source: 'username' },
@@ -218,6 +250,7 @@ test('editing renames or replaces chosen values and keeps the rest', async (t) =
     () =>
       vault.updateItem({
         name: 'renamed-key',
+        revision: revision('renamed-key'),
         newName: 'renamed-key',
         fields: [{ name: 'value', value: '', source: null }],
       }),
@@ -227,6 +260,7 @@ test('editing renames or replaces chosen values and keeps the rest', async (t) =
     () =>
       vault.updateItem({
         name: 'missing-item',
+        revision: revision('renamed-key'),
         newName: 'missing-item',
         fields: [{ name: 'value', value: 'x', source: null }],
       }),
@@ -247,6 +281,7 @@ test('editing renames or replaces chosen values and keeps the rest', async (t) =
   assert.throws(() =>
     vault.updateItem({
       name: 'group-key',
+      revision: revision('group-key'),
       newName: 'group-key',
       fields: [{ name: 'OTHER_KEY', value: '', source: 'API_KEY' }],
     }),

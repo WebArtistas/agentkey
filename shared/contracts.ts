@@ -11,11 +11,13 @@ export interface ItemInput {
 /** Edit an existing item: an empty value keeps the saved value of `source`. */
 export interface ItemUpdate {
   name: string;
+  revision: string;
   newName: string;
   fields: { name: string; value: string; source: string | null }[];
 }
 export interface ItemSummary {
   name: string;
+  revision: string;
   kind: ItemKind;
   fields: string[];
 }

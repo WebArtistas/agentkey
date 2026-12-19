@@ -194,7 +194,13 @@ export class ItemEditor {
   protected submit(): void {
     const item = this.initial();
     const draft = this.draft();
-    if (item) this.update.emit({ name: item.name, newName: draft.name, fields: draft.fields });
+    if (item)
+      this.update.emit({
+        name: item.name,
+        revision: item.revision,
+        newName: draft.name,
+        fields: draft.fields,
+      });
     else
       this.save.emit({
         name: draft.name,

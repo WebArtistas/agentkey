@@ -32,6 +32,7 @@ export const itemSchema = z
 /** Edits an existing item. An empty value keeps the saved value of the `source` field. */
 export const itemUpdateSchema = z.strictObject({
   name: nameSchema,
+  revision: z.uuid(),
   newName: nameSchema,
   fields: z
     .array(

@@ -57,6 +57,7 @@ export class Vault {
   #proposals = new Map<string, HttpProposal>();
   #commands = new Map<string, CommandRequest>();
   #revisions = new Map<string, string>();
+  #itemRevisions = new Map<string, string>();
   #active = new Map<AbortController, string>();
   #waiters = new Map<(state: ApprovalWaitState) => void, string>();
   #autoApprove: AutoApproveSetting | null = null;
@@ -96,6 +97,7 @@ export class Vault {
     this.#proposals.clear();
     this.#commands.clear();
     this.#revisions.clear();
+    this.#itemRevisions.clear();
     this.#autoApprove = null;
     this.#data = undefined;
     this.storage.lock();
@@ -108,6 +110,7 @@ export class Vault {
       items:
         data?.items.map(({ name, kind, fields }) => ({
           name,
+          revision: this.itemRevision(name),
           kind,
           fields: fields.map((field) => field.name),
         })) ?? [],
@@ -145,11 +148,17 @@ export class Vault {
     const item = parseInput(itemSchema, input);
     this.replaceItem(item.name, item);
   }
+  private itemRevision(name: string): string {
+    const revision = this.#itemRevisions.get(name) ?? randomUUID();
+    this.#itemRevisions.set(name, revision);
+    return revision;
+  }
   /** Renames and/or replaces chosen values without re-entering the others. */
   updateItem(input: unknown): void {
     const update = parseInput(itemUpdateSchema, input);
     const existing = this.data().items.find((item) => item.name === update.name);
-    if (!existing) throw new SafeError('That item no longer exists.');
+    if (!existing || this.#itemRevisions.get(update.name) !== update.revision)
+      throw new SafeError('This item changed or no longer exists. Reopen it before saving.');
     if (
       update.newName !== update.name &&
       this.data().items.some((item) => item.name === update.newName)
@@ -204,6 +213,7 @@ export class Vault {
       'saved-item',
       item.name,
     );
+    this.#itemRevisions.delete(previous);
     for (const name of affected) {
       this.#pending.delete(name);
       this.#revisions.delete(name);
@@ -232,6 +242,7 @@ export class Vault {
       'deleted',
       name,
     );
+    this.#itemRevisions.delete(name);
     for (const operation of affected) {
       this.#pending.delete(operation);
       this.#revisions.delete(operation);
@@ -780,7 +791,7 @@ export class Vault {
         return { initialized: this.storage.initialized, unlocked: !!this.#data };
       case 'list-items':
         this.data();
-        return this.snapshot().items;
+        return this.snapshot().items.map(({ name, kind, fields }) => ({ name, kind, fields }));
       case 'list-operations':
         this.data();
         return this.snapshot().operations;

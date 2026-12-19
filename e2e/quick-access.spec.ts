@@ -203,6 +203,44 @@ test('compact management shares the vault, preserves drafts and enforces reviewe
         }
       }),
     ).toEqual({ ok: false, error: 'Untrusted window.' });
+    // A rename drafted before the panel added a field must not remove that field.
+    await full.getByRole('button', { name: '01 Vault' }).click();
+    await full.getByRole('button', { name: 'Add item', exact: true }).click();
+    await full.getByRole('button', { name: 'Variable group' }).click();
+    const itemName = full.getByLabel('Item name', { exact: true });
+    const save = full.getByRole('button', { name: 'Save encrypted item' });
+    await itemName.fill('shared-group');
+    await full.getByLabel('Secret value 1').fill('synthetic-first');
+    await save.click();
+    const group = full.getByRole('article').filter({ hasText: 'shared-group' });
+    const edit = group.getByRole('button', { name: 'Edit', exact: true });
+    await edit.click();
+    await itemName.fill('renamed-group');
+    await full.getByRole('button', { name: 'Quick access', exact: true }).click();
+    await panel.getByRole('button', { name: 'Vault', exact: true }).click();
+    await panel
+      .getByRole('article')
+      .filter({ hasText: 'shared-group' })
+      .getByRole('button', { name: 'Edit', exact: true })
+      .click();
+    await panel.getByRole('button', { name: 'Add variable' }).click();
+    await panel.getByLabel('Variable name 2').fill('SECOND_KEY');
+    await panel.getByLabel('Secret value 2').fill('synthetic-second');
+    await panel.getByRole('button', { name: 'Save encrypted item' }).click();
+    await expect(panel.getByText('SECOND_KEY', { exact: true })).toBeVisible();
+    await showFullWindow(application, panel, full);
+    await expect(group.getByText('SECOND_KEY', { exact: true })).toBeVisible();
+    await save.click();
+    await expect(full.getByRole('alert')).toContainText('Reopen');
+    await expect(itemName).toHaveValue('renamed-group');
+    await edit.click();
+    await expect(full.getByLabel('Variable name 2')).toHaveValue('SECOND_KEY');
+    await itemName.fill('renamed-group');
+    await save.click();
+    await expect(full.getByRole('article').filter({ hasText: 'renamed-group' })).toContainText(
+      'SECOND_KEY',
+    );
+
     await full.getByRole('button', { name: 'Quick access', exact: true }).click();
     await panel.getByRole('button', { name: 'Lock vault', exact: true }).click();
     await expect(
