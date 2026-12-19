@@ -284,11 +284,15 @@ test('auto-approve approves waiting and new requests with the chosen duration, a
   assert.equal(vault.requestAccess('check').state, 'awaiting-approval');
   vault.proposeOperation({ ...operation, name: 'proposed' });
   const waiting = vault.waitForApproval({ operation: 'check' });
-  assert.throws(() => vault.setAutoApprove({ duration: 'forever', remember: false }), /Invalid/);
-  vault.setAutoApprove({ duration: 'hour', remember: false });
+  assert.throws(
+    () =>
+      vault.setAutoApprove({ action: 'enable', setting: { duration: 'forever', remember: false } }),
+    /Invalid/,
+  );
+  vault.setAutoApprove({ action: 'enable', setting: { duration: 'hour', remember: false } });
   assert.equal((await waiting).state, 'approved');
   const snapshot = vault.snapshot();
-  assert.deepEqual(snapshot.autoApprove, { duration: 'hour', remember: false });
+  assert.partialDeepStrictEqual(snapshot.autoApprove, { duration: 'hour', remember: false });
   assert.deepEqual(snapshot.pending, []);
   assert.deepEqual(snapshot.proposals, []);
   assert.deepEqual(snapshot.grants.map((grant) => grant.operation).sort(), ['check', 'proposed']);
@@ -312,20 +316,46 @@ test('auto-approve approves waiting and new requests with the chosen duration, a
   assert.equal(vault.proposeOperation({ ...operation, name: 'manual' }).state, 'awaiting-approval');
 });
 
+test('a late preference edit cannot re-enable auto-approve or change a new session', (t) => {
+  const vault = fixture(t);
+  vault.saveOperation(operation);
+  const enable = { action: 'enable', setting: { duration: 'once', remember: false } };
+  vault.setAutoApprove(enable);
+  const revision = vault.snapshot().autoApprove!.revision;
+  const setting = { duration: 'until-revoked', remember: true };
+  const stale = { action: 'update', revision, setting };
+  vault.setAutoApprove(null);
+  assert.equal(vault.requestAccess('check').state, 'awaiting-approval');
+  const off = vault.snapshot();
+  assert.throws(() => vault.setAutoApprove({ action: 'update', setting }), /Invalid/);
+  assert.throws(() => vault.setAutoApprove(stale), /changed/);
+  assert.deepEqual(vault.snapshot(), off);
+  vault.setAutoApprove(enable);
+  const active = vault.snapshot();
+  assert.throws(() => vault.setAutoApprove(stale), /changed/);
+  assert.deepEqual(vault.snapshot(), active);
+});
+
 test('auto-approve survives lock only when remembered, inside the encrypted vault', (t) => {
   const vault = fixture(t);
   vault.saveOperation(operation);
-  vault.setAutoApprove({ duration: 'until-revoked', remember: true });
+  const setting = { duration: 'until-revoked', remember: true };
+  vault.setAutoApprove({ action: 'enable', setting });
   vault.lock();
   assert.equal(vault.snapshot().autoApprove, null);
   vault.unlock('synthetic-notification-passphrase');
-  assert.deepEqual(vault.snapshot().autoApprove, { duration: 'until-revoked', remember: true });
+  const active = vault.snapshot().autoApprove!;
+  assert.partialDeepStrictEqual(active, setting);
   assert.equal(vault.requestAccess('check').state, 'approved');
   assert.equal(vault.snapshot().grants[0]?.expiresAt, null);
   const audited = vault.snapshot().audit.length;
-  vault.setAutoApprove({ duration: 'until-revoked', remember: true });
+  vault.setAutoApprove({ action: 'update', revision: active.revision, setting });
   assert.equal(vault.snapshot().audit.length, audited, 'unchanged settings are not re-audited');
-  vault.setAutoApprove({ duration: 'once', remember: false });
+  vault.setAutoApprove({
+    action: 'update',
+    revision: active.revision,
+    setting: { duration: 'once', remember: false },
+  });
   vault.lock();
   vault.unlock('synthetic-notification-passphrase');
   assert.equal(vault.snapshot().autoApprove, null);
@@ -335,9 +365,17 @@ test('auto-approve survives lock only when remembered, inside the encrypted vaul
 
 test('changing Remember while auto-approve is on decides whether it resumes after unlock', (t) => {
   const vault = fixture(t);
-  vault.setAutoApprove({ duration: 'hour', remember: true });
-  vault.setAutoApprove({ duration: 'hour', remember: false });
-  assert.deepEqual(vault.snapshot().autoApprove, { duration: 'hour', remember: false });
+  vault.setAutoApprove({ action: 'enable', setting: { duration: 'hour', remember: true } });
+  const revision = vault.snapshot().autoApprove!.revision;
+  vault.setAutoApprove({
+    action: 'update',
+    revision,
+    setting: { duration: 'hour', remember: false },
+  });
+  assert.partialDeepStrictEqual(vault.snapshot().autoApprove, {
+    duration: 'hour',
+    remember: false,
+  });
   vault.lock();
   vault.unlock('synthetic-notification-passphrase');
   assert.equal(vault.snapshot().autoApprove, null);

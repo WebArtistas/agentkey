@@ -88,8 +88,12 @@ export const proposalApprovalSchema = z.strictObject({
   dataSharingAccepted: z.boolean(),
   scope: httpScopeSchema.optional(),
 });
+const setting = z.strictObject({ duration: durationSchema, remember: z.boolean() });
 export const autoApproveSchema = z
-  .strictObject({ duration: durationSchema, remember: z.boolean() })
+  .discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('enable'), setting }),
+    z.strictObject({ action: z.literal('update'), revision: z.uuid(), setting }),
+  ])
   .nullable();
 export const grantSchema = z.strictObject({
   operation: nameSchema,

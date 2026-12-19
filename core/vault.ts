@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type {
   AgentCommand,
   ApprovalDuration,
-  AutoApproveSetting,
   CommandInput,
   CommandRequest,
   CommandResult,
@@ -60,7 +59,7 @@ export class Vault {
   #itemRevisions = new Map<string, string>();
   #active = new Map<AbortController, string>();
   #waiters = new Map<(state: ApprovalWaitState) => void, string>();
-  #autoApprove: AutoApproveSetting | null = null;
+  #autoApprove: VaultSnapshot['autoApprove'] = null;
   readonly storage: VaultStorage;
 
   constructor(
@@ -87,7 +86,9 @@ export class Vault {
     this.lock();
     this.#data = this.storage.unlock(password);
     const remembered = this.#data.autoApprove;
-    this.#autoApprove = remembered ? { duration: remembered, remember: true } : null;
+    this.#autoApprove = remembered
+      ? { duration: remembered, remember: true, revision: randomUUID() }
+      : null;
   }
   lock(): void {
     for (const finish of this.#waiters.keys()) finish('locked');
@@ -523,13 +524,18 @@ export class Vault {
    * Turning it on also approves what is already waiting. Each approval is audited.
    */
   setAutoApprove(input: unknown): void {
-    const setting = parseInput(autoApproveSchema, input);
+    const change = parseInput(autoApproveSchema, input);
     const data = this.data();
+    const current = this.#autoApprove;
+    if (change?.action === 'update' && change.revision !== current?.revision)
+      throw new SafeError('Auto-approve changed in another window. Review the current setting.');
+    const setting = change?.setting ?? null;
     const remembered = setting?.remember ? setting.duration : undefined;
     if (
-      JSON.stringify(this.#autoApprove) !== JSON.stringify(setting) ||
+      current?.duration !== setting?.duration ||
+      current?.remember !== setting?.remember ||
       data.autoApprove !== remembered
-    )
+    ) {
       this.mutate(
         (next) => {
           if (remembered) next.autoApprove = remembered;
@@ -538,7 +544,8 @@ export class Vault {
         setting ? 'auto-approve-on' : 'auto-approve-off',
         (setting ?? this.#autoApprove)?.duration ?? 'once',
       );
-    this.#autoApprove = setting;
+      this.#autoApprove = setting ? { ...setting, revision: randomUUID() } : null;
+    }
     if (setting) this.approveWaiting(setting.duration);
   }
   private approveWaiting(duration: ApprovalDuration): void {

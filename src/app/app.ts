@@ -226,7 +226,16 @@ export class App {
       const current = untracked(this.autoApprove);
       if (current && (current.duration !== model.duration || current.remember !== model.remember))
         untracked(
-          () => void this.act(() => this.api!.setAutoApprove(model), 'Auto-approve updated.'),
+          () =>
+            void this.act(
+              () =>
+                this.api!.setAutoApprove({
+                  action: 'update',
+                  revision: current.revision,
+                  setting: model,
+                }),
+              'Auto-approve updated.',
+            ),
         );
     });
   }
@@ -243,7 +252,10 @@ export class App {
   }
   protected async setAutoApprove(enabled: boolean): Promise<void> {
     await this.act(
-      () => this.api!.setAutoApprove(enabled ? this.approvalModel() : null),
+      () =>
+        this.api!.setAutoApprove(
+          enabled ? { action: 'enable', setting: this.approvalModel() } : null,
+        ),
       enabled ? 'Auto-approve is on.' : 'Auto-approve is off.',
     );
     // A refused change must not leave the box showing a state the vault does not have.

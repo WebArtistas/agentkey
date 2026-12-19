@@ -174,6 +174,10 @@ export interface AutoApproveSetting {
   /** Kept in the encrypted vault across lock and restart; otherwise cleared on lock. */
   remember: boolean;
 }
+export type AutoApproveChange =
+  | { action: 'enable'; setting: AutoApproveSetting }
+  | { action: 'update'; revision: string; setting: AutoApproveSetting }
+  | null;
 export interface VaultSnapshot {
   initialized: boolean;
   unlocked: boolean;
@@ -185,7 +189,7 @@ export interface VaultSnapshot {
   grants: GrantSummary[];
   pending: PendingSummary[];
   audit: AuditEntry[];
-  autoApprove: AutoApproveSetting | null;
+  autoApprove: (AutoApproveSetting & { revision: string }) | null;
 }
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 export interface DesktopApi {
@@ -216,7 +220,7 @@ export interface DesktopApi {
   ): Promise<Result<void>>;
   showWindow(view: 'full' | 'compact'): Promise<Result<void>>;
   hidePanel(): Promise<Result<void>>;
-  setAutoApprove(setting: AutoApproveSetting | null): Promise<Result<void>>;
+  setAutoApprove(change: AutoApproveChange): Promise<Result<void>>;
   revoke(operation: string): Promise<Result<void>>;
   connection(): Promise<
     Result<{

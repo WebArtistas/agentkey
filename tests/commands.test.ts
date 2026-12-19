@@ -346,7 +346,10 @@ test('runner cancels a real process and discards output', async (t) => {
 test('auto-approved commands still get exactly one attempt per proposal', async (t) => {
   const { vault, command } = fixture(t);
   const waiting = vault.proposeCommand(command);
-  vault.setAutoApprove({ duration: 'until-revoked', remember: false });
+  vault.setAutoApprove({
+    action: 'enable',
+    setting: { duration: 'until-revoked', remember: false },
+  });
   assert.equal(vault.snapshot().commands[0]?.state, 'approved');
   const run = { operation: command.name, revision: waiting.revision };
   assert.equal((await vault.runCommand(run)).stdout, 'ok');
