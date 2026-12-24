@@ -480,6 +480,7 @@ main:focus {
   border-radius: 0.5rem;
   font-size: 0.9rem;
   overflow-wrap: anywhere;
+  box-shadow: 0 0.4rem 1rem rgba(17, 25, 21, 0.1);
 }
 .feedback > span {
   flex: 1;
@@ -491,6 +492,10 @@ main:focus {
   position: sticky;
   z-index: 5;
   top: 0.75rem;
+}
+// Except here: "approved" must not stay above the next request, which is still waiting.
+#content:has(app-approval-inbox) > [role='status'] {
+  position: static;
 }
 // Room for that bar, so it never covers the control that has focus.
 html,
