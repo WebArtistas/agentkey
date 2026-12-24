@@ -493,8 +493,8 @@ main:focus {
   z-index: 5;
   top: 0.75rem;
 }
-// Except here: "approved" must not stay above the next request, which is still waiting.
-#content:has(app-approval-inbox) > [role='status'] {
+// Except while requests are listed: "approved" must not stay above one that is still waiting.
+#content:has(app-approval-inbox .inbox-layout:not(.inbox-empty)) > [role='status'] {
   position: static;
 }
 // Room for that bar, so it never covers the control that has focus.
