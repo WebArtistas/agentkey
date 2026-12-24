@@ -18,12 +18,17 @@ export function validName(path: SchemaPath<string>): void {
   maxLength(path, 64);
 }
 
-/** States the naming rule under a name field, and swaps it for the error in the same space. */
+/**
+ * States the naming rule, and swaps it for the error in the same space. Put it above its field:
+ * the browser's own validation bubble opens below and would cover it.
+ */
 @Component({
   selector: 'app-name-rule',
   imports: [FormField, TuiError],
   template: `
-    <p class="hint">Start with a letter. No spaces.</p>
+    @if (!field()().touched() || field()().valid()) {
+      <p class="hint">Start with a letter. No spaces.</p>
+    }
     <tui-error [formField]="field()" />
   `,
 })

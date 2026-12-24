@@ -13,7 +13,7 @@ import type { CommandApproval, CommandRequest } from '../../shared/contracts';
       <p class="notice">
         This program receives real credentials and runs with your OS account's permissions. It can
         modify files, contact services and change databases. This is not a sandbox. Trust the
-        executable, scripts and dependencies—not just the command name.
+        executable, scripts and dependencies, not just the command name.
       </p>
       @if (review().state === 'pending') {
         <form class="editor" (submit)="$event.preventDefault(); submit()">

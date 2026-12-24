@@ -242,7 +242,7 @@
                 [busy]="busy()"
                 (save)="saveItem($event)"
                 (update)="updateItem($event)"
-                (cancel)="editingItem.set(false)"
+                (cancel)="editingItem.set(false); failure.set('')"
               />
             }
             <div class="item-list">
@@ -395,7 +395,7 @@
                 [items]="snapshot()!.items"
                 [busy]="busy()"
                 (save)="saveOperation($event)"
-                (cancel)="editingOperation.set(false)"
+                (cancel)="editingOperation.set(false); failure.set('')"
               />
             }
             @for (operation of snapshot()!.operations; track operation.name) {
@@ -497,7 +497,7 @@
                 [selection]="selection"
                 [busy]="busy()"
                 (save)="saveSQLite($event)"
-                (cancel)="cancelSQLite()"
+                (cancel)="failure.set(''); cancelSQLite()"
               />
             }
             @if (editingDatabase()) {
@@ -507,7 +507,7 @@
                 [initial]="initialDatabase()"
                 [busy]="busy()"
                 (save)="saveDatabase($event)"
-                (cancel)="editingDatabase.set(false)"
+                (cancel)="editingDatabase.set(false); failure.set('')"
               />
             }
             @for (database of snapshot()!.databases; track database.name) {

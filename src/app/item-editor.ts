@@ -38,11 +38,11 @@ interface EditorDraft {
           }
         </div>
       }
+      <app-name-rule [field]="fields.name" />
       <tui-textfield [tuiTextfieldCleaner]="false"
         ><label tuiLabel>Item name</label
         ><input tuiInput [formField]="fields.name" placeholder="work-api"
       /></tui-textfield>
-      <app-name-rule [field]="fields.name" />
       @for (field of fields.fields; track $index; let index = $index) {
         <div class="field-row">
           @if (draft().kind === 'group') {
@@ -134,15 +134,13 @@ interface EditorDraft {
         </button>
       }
       <p class="hint">
-        Agents see names, never these values. Generate fills a random 24-character value. To view a
-        saved field, choose Show in the vault and enter your vault passphrase.
+        Agents see names, never these values. Keep names non-sensitive.
         @if (initial()) {
           Blank fields keep their saved values. Saving renames linked operations and databases and
           revokes their approvals.
         } @else {
           Saving an existing name replaces its fields and revokes related approvals.
         }
-        Keep names non-sensitive.
       </p>
       <button tuiButton type="submit" [disabled]="busy() || (!!initial() && !changed())">
         {{ busy() ? 'Saving…' : 'Save encrypted item' }}

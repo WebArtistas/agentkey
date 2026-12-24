@@ -485,11 +485,19 @@ main:focus {
   flex: 1;
   min-width: 0;
 }
-// Errors stay in view: forms are often longer than the window they are submitted from.
-.feedback.error {
+// Results stay in view: forms and lists are often longer than the window.
+.feedback.error,
+#content > [role='status'] {
   position: sticky;
   z-index: 5;
   top: 0.75rem;
+}
+// Room for that bar, so it never covers the control that has focus.
+html,
+.compact main {
+  scroll-padding-top: 6rem;
+}
+.feedback.error {
   border-left-color: @vermilion;
   background: @vermilion-soft;
   color: #6e2416;
@@ -514,30 +522,19 @@ main:focus {
   border-radius: 0.8rem;
   box-shadow: 0 0.6rem 1.6rem rgba(17, 25, 21, 0.07);
 }
-.editor h2,
-.delete-confirm {
-  scroll-margin: 5rem;
-}
 .editor > button {
   justify-self: start;
 }
 .editor > p {
   margin: 0;
 }
-// The rule and its error share one cell, so showing the error does not move the buttons below.
 app-name-rule {
-  display: grid;
-  margin-top: -0.6rem;
-}
-app-name-rule > * {
-  grid-area: 1 / 1;
-  margin: 0;
+  display: block;
+  min-height: 1.7rem;
+  margin-bottom: -0.55rem;
 }
 app-name-rule > .hint {
-  line-height: 1.68125rem;
-}
-app-name-rule > .hint:has(+ ._error) {
-  visibility: hidden;
+  margin: 0;
 }
 .field-row {
   display: flex;
@@ -644,6 +641,9 @@ app-name-rule > .hint:has(+ ._error) {
   padding: 0.35rem 0;
   color: @text;
   font-size: 0.875rem;
+}
+.editor > .more {
+  margin: 0;
 }
 .more > p {
   margin: 0.4rem 0 0;

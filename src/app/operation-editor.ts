@@ -20,19 +20,17 @@ import { NameRule, validName } from './name-rule';
         An agent can run this exact request after approval. It cannot change the URL, method,
         headers or body.
       </p>
-      <div class="field-row">
-        <tui-textfield [tuiTextfieldCleaner]="false"
-          ><label tuiLabel>Operation name</label
-          ><input tuiInput [formField]="fields.name" placeholder="trigger-backup"
-        /></tui-textfield>
-        <tui-textfield [tuiTextfieldCleaner]="false"
-          ><label tuiLabel>Vault item</label
-          ><input tuiSelect [formField]="fields.item" /><tui-data-list-wrapper
-            *tuiDropdown
-            [items]="itemNames()"
-        /></tui-textfield>
-      </div>
       <app-name-rule [field]="fields.name" />
+      <tui-textfield [tuiTextfieldCleaner]="false"
+        ><label tuiLabel>Operation name</label
+        ><input tuiInput [formField]="fields.name" placeholder="trigger-backup"
+      /></tui-textfield>
+      <tui-textfield [tuiTextfieldCleaner]="false"
+        ><label tuiLabel>Vault item</label
+        ><input tuiSelect [formField]="fields.item" /><tui-data-list-wrapper
+          *tuiDropdown
+          [items]="itemNames()"
+      /></tui-textfield>
       <div class="field-row">
         <tui-textfield [tuiTextfieldCleaner]="false"
           ><label tuiLabel>Method</label

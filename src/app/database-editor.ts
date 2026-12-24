@@ -29,6 +29,9 @@ import { NameRule, validName } from './name-rule';
         }
         Approved table data enters the agent's model context.
       </p>
+      @if (initial()?.source !== 'snapshot') {
+        <app-name-rule [field]="fields.name" />
+      }
       <tui-textfield [tuiTextfieldCleaner]="false">
         <label tuiLabel>Connection name</label
         ><input
@@ -38,7 +41,6 @@ import { NameRule, validName } from './name-rule';
           placeholder="project-dev-db"
         />
       </tui-textfield>
-      <app-name-rule [field]="fields.name" />
       @if (initial()?.source !== 'snapshot') {
         <div class="field-row">
           <tui-textfield [tuiTextfieldCleaner]="false">
@@ -95,11 +97,16 @@ import { NameRule, validName } from './name-rule';
         Add table
       </button>
       <p class="hint">
-        List columns explicitly, separated by commas (maximum 16 per table). No wildcards or system
-        schemas. Agents can select these columns and apply equality filters, up to 100 rows per
-        call. No raw SQL, writes or migrations. Reusing a connection name replaces its policy and
-        revokes approval.
+        Separate columns with commas, up to 16 per table. No wildcards or system schemas. Reusing a
+        connection name replaces its policy and revokes approval.
       </p>
+      <details class="more">
+        <summary>What agents can do</summary>
+        <p>
+          Agents can select these columns and apply equality filters, up to 100 rows per call. No
+          raw SQL, writes or migrations.
+        </p>
+      </details>
       <button tuiButton type="submit" [disabled]="busy()">
         {{ busy() ? 'Saving…' : 'Save database connection' }}
       </button>
