@@ -50,7 +50,7 @@ test('editors take focus, explain a bad name and hand focus back', async () => {
 
     const remove = last.getByRole('button', { name: 'Delete', exact: true });
     await remove.click();
-    const confirm = last.getByRole('group', { name: 'Confirm deletion' });
+    const confirm = last.getByRole('group', { name: /^Delete this item/ });
     await expect(confirm).toBeFocused();
     await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(remove).toBeFocused();
@@ -58,6 +58,14 @@ test('editors take focus, explain a bad name and hand focus back', async () => {
     await confirm.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
     await expect(last).toHaveCount(0);
     await expect(page.locator('#content')).toBeFocused();
+
+    // This button is disabled while its editor is prepared.
+    await page.getByRole('button', { name: '03 Databases' }).click();
+    const demo = page.getByRole('button', { name: 'Try SQLite demo', exact: true });
+    await demo.click();
+    await expect(page.getByRole('heading', { name: 'Choose SQLite access' })).toBeFocused();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(demo).toBeFocused();
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });
