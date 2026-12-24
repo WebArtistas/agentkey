@@ -3,10 +3,11 @@ import { applyEach, form, FormField, maxLength, required } from '@angular/forms/
 import { TuiButton, TuiInput } from '@taiga-ui/core';
 import { TuiDataListWrapper, TuiSelect } from '@taiga-ui/kit';
 import type { DatabaseInput, ItemSummary } from '../../shared/contracts';
+import { NameRule, validName } from './name-rule';
 
 @Component({
   selector: 'app-database-editor',
-  imports: [FormField, TuiButton, TuiInput, TuiSelect, TuiDataListWrapper],
+  imports: [FormField, TuiButton, TuiInput, TuiSelect, TuiDataListWrapper, NameRule],
   template: `
     <form class="editor" (submit)="$event.preventDefault(); submit()" autocomplete="off">
       <div class="section-heading">
@@ -37,6 +38,7 @@ import type { DatabaseInput, ItemSummary } from '../../shared/contracts';
           placeholder="project-dev-db"
         />
       </tui-textfield>
+      <app-name-rule [field]="fields.name" />
       @if (initial()?.source !== 'snapshot') {
         <div class="field-row">
           <tui-textfield [tuiTextfieldCleaner]="false">
@@ -123,8 +125,7 @@ export class DatabaseEditor {
     };
   });
   protected readonly fields = form(this.draft, (path) => {
-    required(path.name);
-    maxLength(path.name, 64);
+    validName(path.name);
     required(path.item, { when: () => this.initial()?.source !== 'snapshot' });
     required(path.field, { when: () => this.initial()?.source !== 'snapshot' });
     applyEach(path.tables, (table) => {

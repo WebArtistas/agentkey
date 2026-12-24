@@ -38,6 +38,7 @@ import { SQLiteEditor } from './sqlite-editor';
 import { HttpReview } from './http-review';
 import { CommandReview } from './command-review';
 import { ApprovalInbox } from './approval-inbox';
+import { FocusPanel } from './focus-panel';
 import {
   APPROVAL_DURATIONS,
   ApprovalDurationOptions,
@@ -78,6 +79,7 @@ type Page = 'vault' | 'operations' | 'databases' | 'access' | 'activity' | 'conn
     ApprovalInbox,
     ApprovalDurationOptions,
     FullAccessCaution,
+    FocusPanel,
   ],
   templateUrl: './app.html',
   host: {

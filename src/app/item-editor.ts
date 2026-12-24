@@ -1,8 +1,9 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
-import { applyEach, form, FormField, maxLength, pattern, required } from '@angular/forms/signals';
+import { applyEach, form, FormField, maxLength, required } from '@angular/forms/signals';
 import { TuiButton, TuiInput } from '@taiga-ui/core';
 import type { ItemInput, ItemKind, ItemSummary, ItemUpdate } from '../../shared/contracts';
 import { PasswordToggle } from './password-toggle';
+import { NameRule, validName } from './name-rule';
 import { generatePassword } from './password-generator';
 
 interface EditorDraft {
@@ -13,7 +14,7 @@ interface EditorDraft {
 
 @Component({
   selector: 'app-item-editor',
-  imports: [FormField, TuiButton, TuiInput, PasswordToggle],
+  imports: [FormField, TuiButton, TuiInput, PasswordToggle, NameRule],
   template: `
     <form class="editor" (submit)="$event.preventDefault(); submit()" autocomplete="off">
       <div class="section-heading">
@@ -23,7 +24,7 @@ interface EditorDraft {
         </button>
       </div>
       @if (!initial()) {
-        <div class="choices" aria-label="Item type">
+        <div class="choices" role="group" aria-label="Item type">
           @for (kind of kinds; track kind.value) {
             <button
               tuiButton
@@ -41,6 +42,7 @@ interface EditorDraft {
         ><label tuiLabel>Item name</label
         ><input tuiInput [formField]="fields.name" placeholder="work-api"
       /></tui-textfield>
+      <app-name-rule [field]="fields.name" />
       @for (field of fields.fields; track $index; let index = $index) {
         <div class="field-row">
           @if (draft().kind === 'group') {
@@ -171,9 +173,7 @@ export class ItemEditor {
       : { name: '', kind: 'secret', fields: [{ name: 'value', value: '', source: null }] };
   });
   protected readonly fields = form(this.draft, (path) => {
-    required(path.name);
-    pattern(path.name, /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/);
-    maxLength(path.name, 64);
+    validName(path.name);
     applyEach(path.fields, (field) => {
       required(field.name);
       maxLength(field.name, 64);

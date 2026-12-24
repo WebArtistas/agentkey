@@ -1,11 +1,12 @@
 import { Component, computed, input, linkedSignal, output, signal } from '@angular/core';
-import { form, FormField, maxLength, required } from '@angular/forms/signals';
+import { form, FormField } from '@angular/forms/signals';
 import { TuiButton, TuiCheckbox, TuiInput } from '@taiga-ui/core';
 import type { SQLiteSelection, SQLiteSetupInput } from '../../shared/contracts';
+import { NameRule, validName } from './name-rule';
 
 @Component({
   selector: 'app-sqlite-editor',
-  imports: [FormField, TuiButton, TuiCheckbox, TuiInput],
+  imports: [FormField, TuiButton, TuiCheckbox, TuiInput, NameRule],
   styles: `
     fieldset {
       min-inline-size: 0;
@@ -47,6 +48,7 @@ import type { SQLiteSelection, SQLiteSetupInput } from '../../shared/contracts';
         ><label tuiLabel>Connection name</label
         ><input tuiInput [formField]="fields.name" placeholder="local-demo"
       /></tui-textfield>
+      <app-name-rule [field]="fields.name" />
       @for (table of fields.tables; track $index; let ti = $index) {
         <fieldset>
           <legend>{{ draft().tables[ti].table }}</legend>
@@ -93,8 +95,7 @@ export class SQLiteEditor {
     })),
   }));
   protected readonly fields = form(this.draft, (path) => {
-    required(path.name);
-    maxLength(path.name, 64);
+    validName(path.name);
   });
   protected readonly selectedCount = computed(() =>
     this.draft().tables.reduce(

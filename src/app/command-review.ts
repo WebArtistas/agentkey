@@ -62,13 +62,13 @@ import type { CommandApproval, CommandRequest } from '../../shared/contracts';
           {{ review().state === 'running' ? 'Cancel command' : 'Revoke command' }}
         </button>
       }
-      <p><strong>Executable</strong></p>
+      <h3>Executable</h3>
       <pre>{{ review().command.executable }}</pre>
-      <p><strong>Working directory</strong></p>
+      <h3>Working directory</h3>
       <pre>{{ review().command.cwd }}</pre>
-      <p><strong>Exact arguments (JSON array)</strong></p>
+      <h3>Exact arguments (JSON array)</h3>
       <pre>{{ argumentsText() }}</pre>
-      <p><strong>Child-process secret bindings</strong></p>
+      <h3>Child-process secret bindings</h3>
       @for (binding of review().command.bindings; track binding.env) {
         <p class="mono">{{ binding.env }} ← [{{ binding.item }}.{{ binding.field }}]</p>
       }
