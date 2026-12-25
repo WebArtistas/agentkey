@@ -3,10 +3,11 @@ import { applyEach, form, FormField, maxLength, required } from '@angular/forms/
 import { TuiButton, TuiInput } from '@taiga-ui/core';
 import { TuiDataListWrapper, TuiSelect } from '@taiga-ui/kit';
 import type { DatabaseInput, ItemSummary } from '../../shared/contracts';
+import { NameRule, validName } from './name-rule';
 
 @Component({
   selector: 'app-database-editor',
-  imports: [FormField, TuiButton, TuiInput, TuiSelect, TuiDataListWrapper],
+  imports: [FormField, TuiButton, TuiInput, TuiSelect, TuiDataListWrapper, NameRule],
   template: `
     <form class="editor" (submit)="$event.preventDefault(); submit()" autocomplete="off">
       <div class="section-heading">
@@ -28,6 +29,9 @@ import type { DatabaseInput, ItemSummary } from '../../shared/contracts';
         }
         Approved table data enters the agent's model context.
       </p>
+      @if (initial()?.source !== 'snapshot') {
+        <app-name-rule [field]="fields.name" />
+      }
       <tui-textfield [tuiTextfieldCleaner]="false">
         <label tuiLabel>Connection name</label
         ><input
@@ -93,11 +97,16 @@ import type { DatabaseInput, ItemSummary } from '../../shared/contracts';
         Add table
       </button>
       <p class="hint">
-        List columns explicitly, separated by commas (maximum 16 per table). No wildcards or system
-        schemas. Agents can select these columns and apply equality filters, up to 100 rows per
-        call. No raw SQL, writes or migrations. Reusing a connection name replaces its policy and
-        revokes approval.
+        Separate columns with commas, up to 16 per table. No wildcards or system schemas. Reusing a
+        connection name replaces its policy and revokes approval.
       </p>
+      <details class="more">
+        <summary>What agents can do</summary>
+        <p>
+          Agents can select these columns and apply equality filters, up to 100 rows per call. No
+          raw SQL, writes or migrations.
+        </p>
+      </details>
       <button tuiButton type="submit" [disabled]="busy()">
         {{ busy() ? 'Saving…' : 'Save database connection' }}
       </button>
@@ -123,8 +132,7 @@ export class DatabaseEditor {
     };
   });
   protected readonly fields = form(this.draft, (path) => {
-    required(path.name);
-    maxLength(path.name, 64);
+    validName(path.name);
     required(path.item, { when: () => this.initial()?.source !== 'snapshot' });
     required(path.field, { when: () => this.initial()?.source !== 'snapshot' });
     applyEach(path.tables, (table) => {

@@ -1,11 +1,12 @@
 import { Component, computed, input, linkedSignal, output, signal } from '@angular/core';
-import { form, FormField, maxLength, required } from '@angular/forms/signals';
+import { form, FormField } from '@angular/forms/signals';
 import { TuiButton, TuiCheckbox, TuiInput } from '@taiga-ui/core';
 import type { SQLiteSelection, SQLiteSetupInput } from '../../shared/contracts';
+import { NameRule, validName } from './name-rule';
 
 @Component({
   selector: 'app-sqlite-editor',
-  imports: [FormField, TuiButton, TuiCheckbox, TuiInput],
+  imports: [FormField, TuiButton, TuiCheckbox, TuiInput, NameRule],
   styles: `
     fieldset {
       min-inline-size: 0;
@@ -38,11 +39,21 @@ import type { SQLiteSelection, SQLiteSetupInput } from '../../shared/contracts';
         rows may be sent to its model provider; local storage does not make cloud inference private.
       </p>
       <p class="hint">
-        AgentKey saves an encrypted snapshot and reads it in memory. The entire database is
-        imported; only your selected columns may be returned to agents. Original files remain
-        unchanged and unencrypted by AgentKey. Re-import to refresh the snapshot; source changes are
-        not picked up automatically. Use a closed, exported file, up to 16 MiB.
+        The entire database is imported as an encrypted snapshot. Only your selected columns may be
+        returned to agents.
       </p>
+      <details class="more">
+        <summary>Snapshots and limits</summary>
+        <p>
+          Use a closed, exported file, up to 16 MiB. The original stays unchanged and is not
+          encrypted by AgentKey. Later changes to it are not picked up; re-import to refresh.
+        </p>
+        <p>
+          At most 32 tables and 16 columns per table. Reads use the main schema, equality filters
+          and up to 100 rows.
+        </p>
+      </details>
+      <app-name-rule [field]="fields.name" />
       <tui-textfield [tuiTextfieldCleaner]="false"
         ><label tuiLabel>Connection name</label
         ><input tuiInput [formField]="fields.name" placeholder="local-demo"
@@ -62,9 +73,7 @@ import type { SQLiteSelection, SQLiteSetupInput } from '../../shared/contracts';
         </fieldset>
       }
       <p class="hint">
-        At most 32 tables and 16 columns per table. Reads use the main schema, equality filters and
-        up to 100 rows. Saving does not approve access. Reusing a name replaces its policy and
-        revokes approval.
+        Saving does not approve access. Reusing a name replaces its policy and revokes approval.
       </p>
       @if (failure()) {
         <p role="alert">{{ failure() }}</p>
@@ -93,8 +102,7 @@ export class SQLiteEditor {
     })),
   }));
   protected readonly fields = form(this.draft, (path) => {
-    required(path.name);
-    maxLength(path.name, 64);
+    validName(path.name);
   });
   protected readonly selectedCount = computed(() =>
     this.draft().tables.reduce(

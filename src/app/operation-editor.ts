@@ -3,10 +3,11 @@ import { applyEach, form, FormField, maxLength, required } from '@angular/forms/
 import { TuiButton, TuiInput } from '@taiga-ui/core';
 import { TuiDataListWrapper, TuiSelect, TuiTextarea } from '@taiga-ui/kit';
 import type { ItemSummary, OperationInput } from '../../shared/contracts';
+import { NameRule, validName } from './name-rule';
 
 @Component({
   selector: 'app-operation-editor',
-  imports: [FormField, TuiButton, TuiInput, TuiSelect, TuiDataListWrapper, TuiTextarea],
+  imports: [FormField, TuiButton, TuiInput, TuiSelect, TuiDataListWrapper, TuiTextarea, NameRule],
   template: `
     <form class="editor" (submit)="$event.preventDefault(); submit()" autocomplete="off">
       <div class="section-heading">
@@ -19,18 +20,17 @@ import type { ItemSummary, OperationInput } from '../../shared/contracts';
         An agent can run this exact request after approval. It cannot change the URL, method,
         headers or body.
       </p>
-      <div class="field-row">
-        <tui-textfield [tuiTextfieldCleaner]="false"
-          ><label tuiLabel>Operation name</label
-          ><input tuiInput [formField]="fields.name" placeholder="trigger-backup"
-        /></tui-textfield>
-        <tui-textfield [tuiTextfieldCleaner]="false"
-          ><label tuiLabel>Vault item</label
-          ><input tuiSelect [formField]="fields.item" /><tui-data-list-wrapper
-            *tuiDropdown
-            [items]="itemNames()"
-        /></tui-textfield>
-      </div>
+      <app-name-rule [field]="fields.name" />
+      <tui-textfield [tuiTextfieldCleaner]="false"
+        ><label tuiLabel>Operation name</label
+        ><input tuiInput [formField]="fields.name" placeholder="trigger-backup"
+      /></tui-textfield>
+      <tui-textfield [tuiTextfieldCleaner]="false"
+        ><label tuiLabel>Vault item</label
+        ><input tuiSelect [formField]="fields.item" /><tui-data-list-wrapper
+          *tuiDropdown
+          [items]="itemNames()"
+      /></tui-textfield>
       <div class="field-row">
         <tui-textfield [tuiTextfieldCleaner]="false"
           ><label tuiLabel>Method</label
@@ -75,7 +75,14 @@ import type { ItemSummary, OperationInput } from '../../shared/contracts';
               ><input tuiInput [formField]="binding.prefix" placeholder="Bearer "
             /></tui-textfield>
             @if (draft().bindings.length > 1) {
-              <button tuiButton appearance="flat" size="s" type="button" (click)="remove(index)">
+              <button
+                tuiButton
+                appearance="flat"
+                size="s"
+                type="button"
+                [attr.aria-label]="'Remove header ' + (index + 1)"
+                (click)="remove(index)"
+              >
                 Remove
               </button>
             }
@@ -147,8 +154,7 @@ export class OperationEditor {
     body: '',
   });
   protected readonly fields = form(this.draft, (path) => {
-    required(path.name);
-    maxLength(path.name, 64);
+    validName(path.name);
     required(path.item);
     required(path.url);
     maxLength(path.url, 2048);

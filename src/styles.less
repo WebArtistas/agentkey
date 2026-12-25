@@ -7,6 +7,9 @@
 @paper: #fbf9f4;
 @rule: #ddd5c4;
 @rule-strong: #c9bfa9;
+// Input and checkbox outlines: at least 3:1 against the surfaces they sit on.
+@control: #857b66;
+@control-hover: #5f5746;
 @text: #161d19;
 @muted: #585f58;
 @on-ink: #e8e2d3;
@@ -41,8 +44,8 @@
   --tui-text-action-hover: @brass-deep;
   --tui-text-negative: @vermilion;
   --tui-text-negative-hover: #84261a;
-  --tui-border-normal: @rule;
-  --tui-border-hover: @rule-strong;
+  --tui-border-normal: @control;
+  --tui-border-hover: @control-hover;
   --tui-service-selection-background: fade(@brass, 24%);
   --ak-focus: @brass-deep;
 }
@@ -66,8 +69,8 @@
   --tui-text-action-hover: @brass;
   --tui-text-negative: #ff8a73;
   --tui-text-negative-hover: #ffa896;
-  --tui-border-normal: rgba(232, 226, 211, 0.16);
-  --tui-border-hover: rgba(232, 226, 211, 0.32);
+  --tui-border-normal: rgba(232, 226, 211, 0.45);
+  --tui-border-hover: rgba(232, 226, 211, 0.65);
   --ak-focus: @brass;
   color: @on-ink;
 }
@@ -113,7 +116,7 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
-.approval-detail:focus-visible {
+[tabindex='-1']:not(main):focus-visible {
   outline: 2px solid var(--ak-focus);
   outline-offset: 3px;
 }
@@ -126,6 +129,11 @@ h1 {
   line-height: 1.02;
   font-weight: 720;
   letter-spacing: -0.035em;
+}
+h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
 }
 h2 {
   margin: 0;
@@ -154,7 +162,7 @@ code {
 .eyebrow,
 .sidebar-caption {
   font-family: @mono;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 600;
@@ -164,8 +172,9 @@ code {
   color: @on-ink-muted;
 }
 .hint {
+  max-width: 37rem;
   color: @muted;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 [tuiTheme='dark'] .hint {
@@ -176,7 +185,7 @@ code {
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 14.75rem minmax(0, 1fr);
   background: @bone;
 }
 .sidebar {
@@ -208,7 +217,7 @@ code {
 }
 .brand small {
   display: block;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   margin-top: 0.3rem;
   color: @on-ink-muted;
   white-space: nowrap;
@@ -263,7 +272,7 @@ nav button[aria-current='page']::before {
   background: @brass;
 }
 .nav-number {
-  font: 600 0.68rem @mono;
+  font: 600 0.75rem @mono;
   color: @brass;
   margin-right: 0.7rem;
   opacity: 0.85;
@@ -272,12 +281,12 @@ nav button[aria-current='page']::before {
   margin-top: auto;
   padding: 1rem 0.75rem 0;
   border-top: 1px solid rgba(232, 226, 211, 0.12);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 560;
 }
 .sidebar-bottom p {
   color: @on-ink-muted;
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.75;
   margin-bottom: 0;
@@ -324,6 +333,11 @@ main.locked {
 }
 main:focus {
   outline: none;
+}
+// The quick-access page scrolls inside main, so keyboard users can stop on it.
+.compact main:focus-visible {
+  outline: 2px solid var(--ak-focus);
+  outline-offset: -2px;
 }
 .topbar {
   display: flex;
@@ -380,7 +394,7 @@ main:focus {
 }
 .handoff-steps li {
   padding: 1rem 1.1rem 0 0;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: @on-ink-muted;
 }
@@ -390,7 +404,7 @@ main:focus {
 }
 .handoff-steps span {
   display: block;
-  font: 600 0.68rem @mono;
+  font: 600 0.75rem @mono;
   color: @brass;
   margin-bottom: 0.5rem;
 }
@@ -419,7 +433,7 @@ main:focus {
 .welcome > .hint {
   grid-column: 1 / -1;
   font-family: @mono;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .connecting {
   color: @on-ink-muted;
@@ -430,7 +444,7 @@ main:focus {
   color: @muted;
   line-height: 1.75;
   margin-top: 0.75rem;
-  max-width: 46rem;
+  max-width: 40rem;
 }
 .page-heading,
 .section-heading {
@@ -464,12 +478,29 @@ main:focus {
   background: @paper;
   margin: 0 0 1.25rem;
   border-radius: 0.5rem;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   overflow-wrap: anywhere;
+  box-shadow: 0 0.4rem 1rem rgba(17, 25, 21, 0.1);
 }
 .feedback > span {
   flex: 1;
   min-width: 0;
+}
+// Results stay in view: forms and lists are often longer than the window.
+.feedback.error,
+#content > [role='status'] {
+  position: sticky;
+  z-index: 5;
+  top: 0.75rem;
+}
+// Except while requests are listed: "approved" must not stay above one that is still waiting.
+#content:has(app-approval-inbox .inbox-layout:not(.inbox-empty)) > [role='status'] {
+  position: static;
+}
+// Room for that bar, so it never covers the control that has focus.
+html,
+.compact main {
+  scroll-padding-top: 6rem;
 }
 .feedback.error {
   border-left-color: @vermilion;
@@ -502,6 +533,14 @@ main:focus {
 .editor > p {
   margin: 0;
 }
+app-name-rule {
+  display: block;
+  min-height: 1.7rem;
+  margin-bottom: -0.55rem;
+}
+app-name-rule > .hint {
+  margin: 0;
+}
 .field-row {
   display: flex;
   align-items: center;
@@ -521,7 +560,7 @@ main:focus {
   border-left: 3px solid @brass;
   border-radius: 0 0.4rem 0.4rem 0;
   padding: 0.9rem 1.15rem;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   line-height: 1.7;
   color: #3d2c0b;
 }
@@ -530,7 +569,7 @@ main:focus {
   align-items: flex-start;
   gap: 0.75rem;
   margin: 1rem 0;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
@@ -598,15 +637,18 @@ main:focus {
 }
 .more {
   margin: 0.75rem 0 1rem;
-  max-width: 46rem;
+  max-width: 40rem;
   color: @muted;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   line-height: 1.65;
 }
 .more > summary {
   padding: 0.35rem 0;
   color: @text;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
+}
+.editor > .more {
+  margin: 0;
 }
 .more > p {
   margin: 0.4rem 0 0;
@@ -666,7 +708,7 @@ main:focus {
   min-width: 0;
 }
 .item-detail .eyebrow {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
 }
 .item-detail h2 {
   overflow-wrap: anywhere;
@@ -685,7 +727,7 @@ main:focus {
   align-items: center;
   gap: 0.5rem;
   overflow-wrap: anywhere;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 .reveal-form {
   display: grid;
@@ -723,11 +765,11 @@ main:focus {
   border-radius: 0.8rem;
 }
 .operation-row > p {
-  font-size: 0.86rem;
+  font-size: 0.9rem;
 }
 .endpoint {
   font-family: @mono;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 .endpoint strong {
@@ -737,7 +779,7 @@ main:focus {
   border-radius: 0.3rem;
   background: @ink;
   color: @bone;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.06em;
 }
 .endpoint strong[data-method='GET'] {
@@ -777,7 +819,7 @@ main:focus {
   border-radius: 999px;
   background: rgba(17, 25, 21, 0.08);
   color: @text;
-  font: 600 0.72rem @mono;
+  font: 600 0.75rem @mono;
   font-variant-numeric: tabular-nums;
 }
 .sidebar .count-badge {
@@ -790,7 +832,7 @@ main:focus {
   background: @paper;
   border: 1px solid @rule;
   border-radius: 0.5rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin-bottom: 1.25rem;
 }
 app-approval-inbox {
@@ -813,7 +855,7 @@ app-approval-inbox {
 }
 .inbox-options > summary {
   padding: 0.65rem 0;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 560;
 }
 .shell:not(.compact) .inbox-options > summary {
@@ -852,7 +894,7 @@ app-approval-inbox {
 }
 .remember-duration {
   margin: 0.5rem 0 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: @muted;
 }
 .remember-duration.auto-approve {
@@ -861,7 +903,7 @@ app-approval-inbox {
 }
 .auto-approve-hint {
   margin: 0.25rem 0 0 2.25rem;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 .auto-approve-status {
   color: #f2a08c;
@@ -874,7 +916,7 @@ app-approval-inbox {
   border-radius: 999px;
   background: @vermilion-soft;
   color: #6e2416;
-  font: 650 0.78rem @sans;
+  font: 650 0.8125rem @sans;
   cursor: pointer;
 }
 .auto-approve-pill:hover {
@@ -887,12 +929,13 @@ app-approval-inbox {
 .duration-help {
   flex: 1 1 15rem;
   padding-top: 0.7rem;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   color: @muted;
 }
 summary {
   cursor: pointer;
   font-weight: 560;
+  padding: 0.3rem 0;
 }
 .inbox-caption {
   margin: 1rem 0;
@@ -951,17 +994,17 @@ button.request-summary.selected {
 }
 .request-destination {
   font-family: @mono;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: @text;
 }
 .request-state {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: @moss;
 }
 .request-summary .hint {
   font-weight: 400;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 // The review pane reads like a permit slip with a perforated header edge.
 .approval-detail {
@@ -1018,7 +1061,7 @@ button.request-summary.selected {
   border-radius: 0.4rem;
   max-height: 18rem;
   overflow: auto;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .approval-detail details {
   margin-top: 0.5rem;
@@ -1046,7 +1089,7 @@ button.request-summary.selected {
   background: @moss-soft;
   border-radius: 0.5rem;
   color: #1f4d37;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   font-weight: 600;
 }
 @media (max-width: 1100px) {
@@ -1078,7 +1121,7 @@ button.request-summary.selected {
   align-items: center;
   gap: 1rem;
   padding: 0.75rem 1.2rem;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 .activity-row + .activity-row {
   border-top: 1px solid @rule;
@@ -1089,7 +1132,7 @@ button.request-summary.selected {
 .activity-row time {
   color: @muted;
   font-family: @mono;
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 .activity-row code {
@@ -1100,7 +1143,7 @@ button.request-summary.selected {
   justify-self: start;
   padding: 0.1rem 0.55rem;
   border-radius: 999px;
-  font: 600 0.7rem @mono;
+  font: 600 0.75rem @mono;
   letter-spacing: 0.02em;
   background: rgba(17, 25, 21, 0.07);
   color: @text;
@@ -1126,7 +1169,7 @@ button.request-summary.selected {
 .event-status {
   justify-self: end;
   font-family: @mono;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: @muted;
 }
 
@@ -1147,7 +1190,7 @@ button.request-summary.selected {
   gap: 1rem;
   padding: 0.6rem 1.25rem;
   border-bottom: 1px solid rgba(232, 226, 211, 0.12);
-  font: 600 0.68rem @mono;
+  font: 600 0.75rem @mono;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: @brass;
@@ -1158,7 +1201,7 @@ button.request-summary.selected {
   color: @on-ink;
   padding: 1.25rem 1.5rem 1.5rem;
   line-height: 1.75;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .setup-steps {
   list-style: none;
@@ -1175,29 +1218,45 @@ button.request-summary.selected {
   background: @paper;
   border: 1px solid @rule;
   border-radius: 0.7rem;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   line-height: 1.55;
 }
 .setup-steps li::before {
   content: '0' counter(step);
   display: block;
   margin-bottom: 0.5rem;
-  font: 600 0.7rem @mono;
+  font: 600 0.75rem @mono;
   color: @brass-deep;
 }
 
 // ── Responsive ───────────────────────────────────────────────────────────────────────────
+// Three columns only once each has room for a readable line.
+@media (max-width: 1300px) {
+  .handoff-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .handoff-steps li + li {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid rgba(232, 226, 211, 0.16);
+  }
+  .handoff-steps li {
+    padding-bottom: 1rem;
+  }
+}
 @media (max-width: 1000px) {
   .welcome {
     grid-template-columns: minmax(0, 1fr);
   }
   .unlock-form {
     max-width: 28rem;
+    // Stacked, the passphrase comes before the introduction instead of below the fold.
+    order: -1;
   }
 }
 @media (max-width: 900px) {
   .shell {
-    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-columns: 12.25rem minmax(0, 1fr);
   }
   .sidebar {
     padding: 1.5rem 0.7rem;
@@ -1282,17 +1341,6 @@ button.request-summary.selected {
   .field-row > tui-textfield {
     flex-basis: 100%;
   }
-  .handoff-steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .handoff-steps li + li {
-    padding-left: 0;
-    border-left: 0;
-    border-top: 1px solid rgba(232, 226, 211, 0.16);
-  }
-  .handoff-steps li {
-    padding-bottom: 1rem;
-  }
 }
 
 // ── Quick-access panel ───────────────────────────────────────────────────────────────────
@@ -1306,6 +1354,7 @@ button.request-summary.selected {
 
   .sidebar {
     flex-shrink: 0;
+    align-self: stretch;
     padding: 0.75rem;
     position: static;
     min-height: 0;
@@ -1342,7 +1391,7 @@ button.request-summary.selected {
   }
   nav button {
     width: 100%;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     justify-content: center !important;
   }
   nav button[aria-current='page'] {
@@ -1423,7 +1472,7 @@ button.request-summary.selected {
   }
   .notice {
     padding: 0.75rem;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
   .empty-state {
     padding: 1.5rem 0.75rem;
@@ -1433,7 +1482,7 @@ button.request-summary.selected {
   }
   .config {
     padding: 0.75rem;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .config-label {
     padding: 0.5rem 0.75rem;
@@ -1445,7 +1494,7 @@ button.request-summary.selected {
     display: none;
   }
   .approval-boundary {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     margin-bottom: 0.75rem;
   }
   .approval-statuses {
@@ -1461,14 +1510,14 @@ button.request-summary.selected {
     gap: 0.15rem;
     padding: 0.4rem;
     white-space: normal;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
   .approval-statuses .count-badge {
     margin-left: 0;
   }
   .inbox-caption {
     margin: 0.4rem 0 0.75rem;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
   }
   .request-summary {
     padding: 0.6rem;
@@ -1494,7 +1543,7 @@ button.request-summary.selected {
     padding: 0.6rem 0.8rem;
     background: @ink;
     color: @on-ink-muted;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
 }
 @media (max-width: 420px) {
