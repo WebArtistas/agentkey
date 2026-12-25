@@ -210,7 +210,7 @@ test('compact management shares the vault, preserves drafts and enforces reviewe
     const itemName = full.getByLabel('Item name', { exact: true });
     const save = full.getByRole('button', { name: 'Save encrypted item' });
     await itemName.fill('shared-group');
-    await full.getByLabel('Secret value 1').fill('synthetic-first');
+    await full.getByLabel('Secret value 1', { exact: true }).fill('synthetic-first');
     await save.click();
     const group = full.getByRole('article').filter({ hasText: 'shared-group' });
     const edit = group.getByRole('button', { name: 'Edit', exact: true });
@@ -225,15 +225,17 @@ test('compact management shares the vault, preserves drafts and enforces reviewe
       .click();
     await panel.getByRole('button', { name: 'Add variable' }).click();
     await panel.getByLabel('Variable name 2').fill('SECOND_KEY');
-    await panel.getByLabel('Secret value 2').fill('synthetic-second');
+    await panel.getByLabel('Secret value 2', { exact: true }).fill('synthetic-second');
     await panel.getByRole('button', { name: 'Save encrypted item' }).click();
     await expect(panel.getByText('SECOND_KEY', { exact: true })).toBeVisible();
     await showFullWindow(application, panel, full);
     await expect(group.getByText('SECOND_KEY', { exact: true })).toBeVisible();
     await save.click();
     await expect(full.getByRole('alert')).toContainText('Reopen');
+    await expect(full.getByRole('alert')).toBeInViewport();
     await expect(itemName).toHaveValue('renamed-group');
     await edit.click();
+    await expect(full.getByRole('alert')).toHaveCount(0);
     await expect(full.getByLabel('Variable name 2')).toHaveValue('SECOND_KEY');
     await itemName.fill('renamed-group');
     await save.click();

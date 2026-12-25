@@ -109,7 +109,7 @@
         </div>
       </header>
       @if (failure()) {
-        <div class="feedback error" role="alert">
+        <div #feedback class="feedback error" role="alert" tabindex="-1">
           <span>{{ failure() }}</span>
           <button
             tuiButton

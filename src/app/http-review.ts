@@ -56,7 +56,11 @@ interface ReviewDraft {
         <tui-textfield appApprovalDuration [tuiTextfieldCleaner]="false">
           <label tuiLabel>Allow this request</label>
           <input tuiSelect [formField]="fields.duration" />
-          <tui-data-list-wrapper *tuiDropdown [items]="durations" />
+          <tui-data-list-wrapper
+            *tuiDropdown
+            [items]="durations"
+            (itemClick)="fields.duration().markAsDirty()"
+          />
         </tui-textfield>
         <p class="hint">
           Once means one attempt, even on failure. Approval does not send the request; the agent

@@ -5,6 +5,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  type ElementRef,
   inject,
   Injector,
   linkedSignal,
@@ -169,6 +170,8 @@ export class App {
   private refreshId = 0;
   /** Last model value that did not come from an edit in this window. */
   private notEdited = this.approvalModel();
+  private displayedAutoApprove: VaultSnapshot['autoApprove'] = null;
+  private readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
   private readonly approvalInbox = viewChild(ApprovalInbox);
 
   constructor() {
@@ -210,9 +213,11 @@ export class App {
     // later edit here starts from what is really in force.
     effect(() => {
       const current = this.autoApprove();
-      if (!current) return;
       const model = untracked(this.approvalModel);
-      if (model !== this.notEdited) return; // A local edit is about to be pushed; let it.
+      // A pending local edit belongs to the revision we displayed, not a newer snapshot.
+      if (model !== this.notEdited) return;
+      this.displayedAutoApprove = current;
+      if (!current) return;
       if (current.duration !== model.duration || current.remember !== model.remember) {
         this.notEdited = { duration: current.duration, remember: current.remember };
         this.approvalModel.set(this.notEdited);
@@ -223,7 +228,7 @@ export class App {
       const model = this.approvalModel();
       if (model === this.notEdited) return;
       this.notEdited = model;
-      const current = untracked(this.autoApprove);
+      const current = this.displayedAutoApprove;
       if (current && (current.duration !== model.duration || current.remember !== model.remember))
         untracked(
           () =>
@@ -360,6 +365,7 @@ export class App {
   }
   protected newItem(item: ItemSummary | null = null): void {
     this.reveal.set(null);
+    this.failure.set('');
     this.initialItem.set(item);
     this.editingItem.set(true);
   }
@@ -382,6 +388,8 @@ export class App {
       )
     )
       this.editingItem.set(false);
+    else if (this.failure())
+      afterNextRender(() => this.feedback()?.nativeElement.focus(), { injector: this.injector });
   }
   protected async saveOperation(operation: OperationInput): Promise<void> {
     if (

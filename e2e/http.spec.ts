@@ -263,6 +263,29 @@ for (const packaged of [false, true]) {
         ).toBeUndefined();
       await callMcp(client, 'agentkey_propose_operation', { ...request, name: 'dismiss-me' });
       await expect(card).toHaveCount(1);
+      // Selecting the already displayed value is still an explicit choice.
+      const day = '24 hours, then auto-revoke';
+      const chosen = card.getByLabel('Allow this request', { exact: true });
+      await expect(chosen).toHaveValue(day);
+      await chosen.click();
+      const same = page.getByRole('option', { name: day, exact: true });
+      await expect(page.locator('tui-dropdown').filter({ has: same })).toHaveCSS(
+        'pointer-events',
+        'auto',
+      );
+      await same.click();
+      await expect(same).toHaveCount(0);
+      await page.evaluate(() => scrollTo(0, 0));
+      const shared = page.getByLabel('New approval duration', { exact: true });
+      await shared.click();
+      await expect(page.locator('tui-dropdown').filter({ has: fullAccess })).toHaveCSS(
+        'pointer-events',
+        'auto',
+      );
+      await fullAccess.click();
+      await expect(shared).toHaveValue('Full access until revoked (risky)');
+      await expect(chosen).toHaveValue(day);
+      await expect(consent).not.toBeChecked();
       await card.getByRole('button', { name: 'Dismiss request' }).click();
       await expect(card).toHaveCount(0);
       await page.setViewportSize({ width: 420, height: 740 });
